@@ -1,6 +1,5 @@
 @media screen and (min-width: 1960px) {
-    .layout-main,
-    .landing-wrapper {
+    .layout-main {
         width: 1504px;
         margin-left: auto !important;
         margin-right: auto !important;
@@ -12,17 +11,10 @@
         &.layout-overlay {
             .layout-main-container {
                 margin-left: 0;
-                padding-left: 2rem;
             }
 
             .layout-sidebar {
                 transform: translateX(-100%);
-                left: 0;
-                top: 0;
-                height: 100vh;
-                border-top-left-radius: 0;
-                border-bottom-left-radius: 0;
-                border-right: 1px solid var(--surface-border);
                 transition:
                     transform 0.4s cubic-bezier(0.05, 0.74, 0.2, 0.99),
                     left 0.4s cubic-bezier(0.05, 0.74, 0.2, 0.99);
@@ -39,20 +31,22 @@
             }
         }
 
+        &.layout-static:not(.layout-static-inactive) .layout-topbar {
+            left: var(--layout-sidebar-width);
+        }
+
         &.layout-static {
             .layout-main-container {
-                margin-left: 22rem;
+                margin-left: var(--layout-sidebar-width);
             }
 
             &.layout-static-inactive {
                 .layout-sidebar {
                     transform: translateX(-100%);
-                    left: 0;
                 }
 
                 .layout-main-container {
                     margin-left: 0;
-                    padding-left: 2rem;
                 }
             }
         }
@@ -71,19 +65,10 @@
     .layout-wrapper {
         .layout-main-container {
             margin-left: 0;
-            padding-left: 2rem;
         }
 
         .layout-sidebar {
             transform: translateX(-100%);
-            left: 0;
-            top: 0;
-            height: 100vh;
-            border-top-left-radius: 0;
-            border-bottom-left-radius: 0;
-            transition:
-                transform 0.4s cubic-bezier(0.05, 0.74, 0.2, 0.99),
-                left 0.4s cubic-bezier(0.05, 0.74, 0.2, 0.99);
         }
 
         .layout-mask {

@@ -1,0 +1,89 @@
+<section class="users-bootstrap card" aria-labelledby="user-form-heading">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h3 id="user-form-heading" class="m-0 text-xl font-semibold">{{ heading }}</h3>
+        <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" routerLink="/home/users" [disabled]="saving()" />
+    </div>
+
+    @if (loading()) {
+        <p class="m-0 text-muted-color" role="status"><i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>Loading user…</p>
+    } @else if (loadFailed()) {
+        <div class="flex flex-wrap items-center gap-3">
+            <span class="form-validation" role="alert">Failed to load user.</span>
+            <p-button label="Retry" size="small" [text]="true" (onClick)="load()" />
+            <a pButton routerLink="/home/users" severity="secondary" [outlined]="true">Back to Users</a>
+        </div>
+    } @else if (viewing) {
+        @if (user(); as details) {
+            <dl class="user-details">
+                <div><dt>Name</dt><dd>{{ details.name }}</dd></div>
+                <div><dt>Username</dt><dd>{{ details.username }}</dd></div>
+                <div><dt>Email</dt><dd>{{ details.email || '—' }}</dd></div>
+                <div><dt>Status</dt><dd>{{ details.is_active ? 'Active' : 'Inactive' }}</dd></div>
+                <div><dt>Created Date</dt><dd>{{ (details.created_at | date: 'dd-MM-yyyy') || '—' }}</dd></div>
+            </dl>
+            <div class="form-actions">
+                <a pButton routerLink="/home/users" severity="secondary" [outlined]="true">Back to Users</a>
+            </div>
+        }
+    } @else {
+        @let fields = form.controls;
+        @let mismatch = fields.confirmPassword.touched && form.hasError('passwordMismatch');
+        <form class="master-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+            <div class="user-fields">
+                <div class="form-field">
+                    <label class="form-label" for="user-name">Name <span aria-hidden="true">*</span></label>
+                    <input id="user-name" class="form-control" formControlName="name" autocomplete="name" required [class.is-invalid]="fields.name.touched && fields.name.invalid" [attr.aria-describedby]="fields.name.touched && fields.name.invalid ? 'user-name-error' : null" />
+                    @if (fields.name.touched && fields.name.invalid) {
+                        <small id="user-name-error" class="form-validation" role="alert">Enter the name.</small>
+                    }
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="user-username">Username <span aria-hidden="true">*</span></label>
+                    <input id="user-username" class="form-control" formControlName="username" autocomplete="username" required [class.is-invalid]="fields.username.touched && fields.username.invalid" [attr.aria-describedby]="fields.username.touched && fields.username.invalid ? 'user-username-error' : null" />
+                    @if (fields.username.touched && fields.username.invalid) {
+                        <small id="user-username-error" class="form-validation" role="alert">Enter the username.</small>
+                    }
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="user-email">Email</label>
+                    <input id="user-email" class="form-control" type="email" formControlName="email" autocomplete="email" [class.is-invalid]="fields.email.touched && fields.email.invalid" [attr.aria-describedby]="fields.email.touched && fields.email.invalid ? 'user-email-error' : null" />
+                    @if (fields.email.touched && fields.email.invalid) {
+                        <small id="user-email-error" class="form-validation" role="alert">Enter a valid email address.</small>
+                    }
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="user-password">Password @if (!userId) { <span aria-hidden="true">*</span> }</label>
+                    <div class="password-field">
+                        <input id="user-password" class="form-control" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" formControlName="password" [required]="!userId" [class.is-invalid]="fields.password.touched && fields.password.invalid" [attr.aria-describedby]="userId || (fields.password.touched && fields.password.invalid) ? 'user-password-feedback' : null" />
+                        <button type="button" class="password-toggle" aria-controls="user-password" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'" [disabled]="saving()" (click)="showPassword.set(!showPassword())"><i class="pi" [class.pi-eye]="!showPassword()" [class.pi-eye-slash]="showPassword()" aria-hidden="true"></i></button>
+                    </div>
+                    @if (fields.password.touched && fields.password.invalid) {
+                        <small id="user-password-feedback" class="form-validation" role="alert">Enter a password.</small>
+                    } @else if (userId) {
+                        <small id="user-password-feedback" class="text-muted-color">Leave blank to keep the current password.</small>
+                    }
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="user-confirm-password">Confirm Password @if (!userId || fields.password.value) { <span aria-hidden="true">*</span> }</label>
+                    <div class="password-field">
+                        <input id="user-confirm-password" class="form-control" [type]="showConfirmation() ? 'text' : 'password'" autocomplete="new-password" formControlName="confirmPassword" [required]="!userId || !!fields.password.value" [class.is-invalid]="mismatch || (fields.confirmPassword.touched && fields.confirmPassword.invalid)" [attr.aria-describedby]="mismatch || (fields.confirmPassword.touched && fields.confirmPassword.invalid) ? 'user-confirm-error' : null" />
+                        <button type="button" class="password-toggle" aria-controls="user-confirm-password" [attr.aria-label]="showConfirmation() ? 'Hide password confirmation' : 'Show password confirmation'" [disabled]="saving()" (click)="showConfirmation.set(!showConfirmation())"><i class="pi" [class.pi-eye]="!showConfirmation()" [class.pi-eye-slash]="showConfirmation()" aria-hidden="true"></i></button>
+                    </div>
+                    @if (fields.confirmPassword.touched && (fields.confirmPassword.invalid || (mismatch && !fields.confirmPassword.value))) {
+                        <small id="user-confirm-error" class="form-validation" role="alert">Confirm the password.</small>
+                    } @else if (mismatch) {
+                        <small id="user-confirm-error" class="form-validation" role="alert">Passwords must match.</small>
+                    }
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="user-active" formControlName="isActive" />
+                    <label class="form-label" for="user-active">Is Active</label>
+                </div>
+            </div>
+            <div class="form-actions">
+                <p-button label="Cancel" severity="secondary" [outlined]="true" routerLink="/home/users" [disabled]="saving()" />
+                <p-button label="Save" type="submit" [loading]="saving()" [disabled]="saving()" />
+            </div>
+        </form>
+    }
+</section>

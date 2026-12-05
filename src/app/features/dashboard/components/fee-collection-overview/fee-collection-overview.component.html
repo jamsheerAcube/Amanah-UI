@@ -1,0 +1,36 @@
+@let result = section.state();
+<app-dashboard-panel title="Fee Collection Overview" [status]="result.status" (retry)="section.retry()">
+    @if (result.status === 'ready') {
+        <div class="overflow-hidden rounded-border border border-surface">
+            <table class="w-full table-fixed text-sm sm:text-base" aria-label="Collections and outstanding balances by fee type">
+                <thead class="bg-surface-50 text-muted-color dark:bg-surface-800">
+                    <tr>
+                        <th scope="col" class="px-2 py-3 text-start font-medium sm:px-4">Fee Type</th>
+                        <th scope="col" class="px-2 py-3 text-end font-medium sm:px-4">
+                            <i class="pi pi-wallet mr-1 hidden text-primary sm:inline-block" aria-hidden="true"></i>Collected
+                        </th>
+                        <th scope="col" class="px-2 py-3 text-end font-medium sm:px-4">
+                            <i class="pi pi-clock mr-1 hidden text-primary sm:inline-block" aria-hidden="true"></i>Outstanding
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of rows; track row.collected) {
+                        <tr class="border-t border-surface">
+                            <th scope="row" class="px-2 py-3 text-start font-medium sm:px-4">{{ row.label }}</th>
+                            <td class="px-2 py-3 text-end tabular-nums wrap-anywhere sm:px-4">{{ result.data[row.collected] | currency: 'INR' }}</td>
+                            <td class="px-2 py-3 text-end tabular-nums wrap-anywhere sm:px-4">{{ result.data[row.outstanding] | currency: 'INR' }}</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="border-t border-surface bg-primary/10 font-semibold">
+                    <tr>
+                        <th scope="row" class="px-2 py-3 text-start sm:px-4">Total</th>
+                        <td class="px-2 py-3 text-end tabular-nums wrap-anywhere sm:px-4">{{ result.data.totalCollection | currency: 'INR' }}</td>
+                        <td class="px-2 py-3 text-end tabular-nums wrap-anywhere sm:px-4">{{ result.data.totalOutstanding | currency: 'INR' }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</app-dashboard-panel>

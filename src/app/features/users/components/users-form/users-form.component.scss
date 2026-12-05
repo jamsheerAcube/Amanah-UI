@@ -1,0 +1,88 @@
+:host {
+    --bs-body-color: var(--text-color);
+    --bs-body-bg: var(--surface-card);
+    --bs-border-color: var(--surface-border);
+    --bs-border-width: 1px;
+    --bs-border-radius: var(--content-border-radius);
+    --bs-secondary-bg: var(--surface-hover);
+}
+
+.form-control:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--primary-color) 25%, transparent);
+}
+
+.form-control.is-invalid {
+    border-color: var(--color-red-600, #dc2626);
+}
+
+.form-check.form-switch {
+    display: block;
+
+    .form-check-input:checked {
+        background-color: var(--primary-color);
+        border-color: var(--primary-color);
+    }
+}
+
+.user-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 25rem;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.password-field {
+    position: relative;
+
+    .form-control {
+        padding-inline-end: 3rem;
+
+        &::-ms-reveal {
+            display: none;
+        }
+    }
+}
+
+.password-toggle {
+    position: absolute;
+    inset-block: 1px;
+    inset-inline-end: 1px;
+    display: grid;
+    width: 2.75rem;
+    place-items: center;
+    border-radius: var(--bs-border-radius);
+    color: var(--text-color-secondary);
+
+    &:hover:not(:disabled) {
+        color: var(--text-color);
+        background: var(--surface-hover);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: -2px;
+    }
+}
+
+.user-details {
+    max-width: 38rem;
+
+    > div {
+        display: grid;
+        grid-template-columns: minmax(7rem, 1fr) 2fr;
+        gap: 1rem;
+        border-bottom: 1px solid var(--surface-border);
+        padding: 0.75rem 0;
+    }
+
+    dt {
+        color: var(--text-color-secondary);
+    }
+
+    dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+}

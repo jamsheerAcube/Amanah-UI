@@ -6,38 +6,18 @@
     z-index: 997;
     left: 0;
     top: 0;
-    width: 100%;
+    right: 0;
     padding: 0 2rem;
     background-color: var(--surface-card);
+    box-shadow: 0 3px 8px -4px rgb(162 156 156 / 24%);
     transition: left var(--layout-section-transition-duration);
     display: flex;
     align-items: center;
-
-    .layout-topbar-logo-container {
-        width: 20rem;
-        display: flex;
-        align-items: center;
-    }
-
-    .layout-topbar-logo {
-        display: inline-flex;
-        align-items: center;
-        font-size: 1.5rem;
-        border-radius: var(--content-border-radius);
-        color: var(--text-color);
-        font-weight: 500;
-        gap: 0.5rem;
-
-        &:focus-visible {
-            @include focused();
-        }
-    }
 
     .layout-topbar-action {
         display: inline-flex;
         justify-content: center;
         align-items: center;
-        color: var(--text-color-secondary);
         border-radius: 50%;
         width: 2.5rem;
         height: 2.5rem;
@@ -63,13 +43,55 @@
         }
     }
 
+    .layout-user-menu {
+        position: relative;
+        min-width: 0;
+
+        // PrimeNG positions its animation wrapper in viewport coordinates.
+        .p-motion:has(> .layout-user-popup) {
+            inset: calc(100% + 0.375rem) 0 auto auto !important;
+            margin-top: 0 !important;
+        }
+
+        .layout-user-popup {
+            inset: 0 0 auto auto;
+        }
+    }
+
+    .layout-user-button {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-height: 2.5rem;
+        color: var(--text-color);
+        cursor: pointer;
+
+        &:focus-visible {
+            @include focused();
+        }
+    }
+
+    .layout-user-name {
+        max-width: clamp(3rem, 15vw, 12rem);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .layout-user-arrow {
+        font-size: 0.75rem;
+        color: var(--text-color-secondary);
+    }
+
     .layout-menu-button {
         margin-right: 0.5rem;
     }
 
     .layout-topbar-actions {
+        height: 100%;
         margin-left: auto;
         display: flex;
+        align-items: center;
         gap: 1rem;
     }
 
@@ -79,17 +101,13 @@
     }
 }
 
-@media (max-width: 991px) {
+@media (max-width: 480px) {
     .layout-topbar {
-        padding: 0 2rem;
+        padding-inline: 0.75rem;
 
-        .layout-topbar-logo-container {
-            width: auto;
-        }
-
-        .layout-menu-button {
-            margin-left: 0;
-            margin-right: 0.5rem;
+        .layout-topbar-actions,
+        .layout-config-menu {
+            gap: 0.25rem;
         }
     }
 }

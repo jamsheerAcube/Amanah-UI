@@ -10,6 +10,12 @@ import { LayoutService } from '@/app/layout/service/layout.service';
     imports: [AppMenu, RouterModule],
     template: `
         <div class="layout-sidebar">
+            <a class="layout-topbar-logo" routerLink="/home/dashboard">
+                <span class="layout-brand-mark" aria-hidden="true">
+                    <i class="pi pi-building-columns"></i>
+                </span>
+                <span>Amanah</span>
+            </a>
             <app-menu></app-menu>
         </div>
     `
@@ -102,7 +108,7 @@ export class AppSidebar implements OnInit, OnDestroy {
     }
 
     private isOutsideClicked(event: MouseEvent): boolean {
-        const topbarButtonEl = document.querySelector('.topbar-start > button');
+        const topbarButtonEl = document.querySelector('.layout-menu-button');
         const sidebarEl = this.el.nativeElement;
 
         return !(

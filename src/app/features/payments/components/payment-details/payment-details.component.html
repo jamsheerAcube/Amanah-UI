@@ -1,0 +1,145 @@
+@let result = state();
+<section class="invoice-screen" aria-label="Payment details">
+    <header class="invoice-actions">
+        <a pButton routerLink="/home/payments" severity="secondary" [outlined]="true">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i> Back
+        </a>
+        @if (result.status === 'ready') {
+        <div class="invoice-actions-group">
+            <button pButton type="button" severity="secondary" [outlined]="true" (click)="printInvoice()">
+                <i class="pi pi-print" aria-hidden="true"></i> Print
+            </button>
+            <button pButton type="button" [disabled]="downloading()" (click)="downloadInvoice()">
+                <i class="pi" [class.pi-download]="!downloading()" [class.pi-spinner]="downloading()"
+                    [class.pi-spin]="downloading()" aria-hidden="true"></i>
+                Download Invoice (PDF)
+            </button>
+        </div>
+        }
+    </header>
+
+    @if (result.status === 'loading') {
+    <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Loading payment details.</p>
+    } @else if (result.status === 'error') {
+    <p role="alert">{{ result.message }}</p>
+    } @else {
+    @let details = result.details;
+    @let member = details.member;
+    @let fee = details.transaction;
+    @let payment = details.payment;
+    @let organization = details.organization;
+    <article #invoice class="payment-invoice" aria-labelledby="invoice-title">
+        <header class="invoice-header" data-pdf-block>
+            <div class="invoice-brand">
+                <span class="invoice-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 8h18L12 3 3 8ZM5 11v6m5-6v6m4-6v6m5-6v6M3 20h18" />
+                    </svg>
+                </span>
+                <div>
+                    <p class="invoice-brand-name">{{ organization?.name || 'Amanah' }}</p>
+                    @if (organization?.address; as address) { <p>{{ address }}</p> }
+                    @if (organization?.email; as email) { <p>{{ email }}</p> }
+                    @if (organization?.phone; as phone) { <p>{{ phone }}</p> }
+                </div>
+            </div>
+            <div class="invoice-identity">
+                <h1 id="invoice-title">Invoice</h1>
+                <dl class="invoice-meta">
+                    <div>
+                        <dt>Invoice No.</dt>
+                        <dd class="invoice-number">{{ invoiceNumber(details) }}</dd>
+                    </div>
+                    <div>
+                        <dt>Invoice Date</dt>
+                        <dd><time>{{ (details.invoiceDate || payment.paymentDate) | date: 'dd MMM yyyy': '+0530'
+                                }}</time></dd>
+                    </div>
+                </dl>
+            </div>
+        </header>
+
+        <section class="invoice-section invoice-billing" data-pdf-block aria-labelledby="invoice-member">
+            <div class="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 id="invoice-member">Billed To : </h2>
+                <p class="invoice-member-name">{{ member.memberName }}</p>
+                @if (member.memberId) {
+                <p class="rounded border border-solid border-[var(--invoice-rule)] bg-white px-2 py-0.5 text-xs">
+                    <strong class="ms-1">{{ member.memberId }}</strong>
+                </p>
+                }
+            </div>
+            <dl class="invoice-fields">
+                @if (member.address) { <div>
+                    <dt>Address : </dt>
+                    <dd>{{ member.address }}</dd>
+                </div> }
+            </dl>
+        </section>
+
+        <section class="invoice-section" aria-labelledby="invoice-amounts">
+            <h2 id="invoice-amounts">Payment Details</h2>
+            <table class="invoice-table">
+                <thead data-pdf-block>
+                    <tr>
+                        <th scope="col">Description</th>
+                        <th scope="col">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr data-pdf-block>
+                        <td>
+                            <strong>{{ fee.feeType || fee.periodType + ' Fee' }}</strong>
+                            @if (fee.periodType === 'Monthly' && fee.periodMonth) {
+                                <span class="invoice-period">( {{ fee.periodMonth }} {{ fee.periodYear }} )</span>
+                            }
+                        </td>
+                        <td>{{ (fee.feeAmount ?? fee.totalAmount) | currency: 'INR' }}</td>
+                    </tr>
+                    @if (fee.discount != null) { <tr data-pdf-block>
+                        <td>Discount</td>
+                        <td>{{ fee.discount | currency: 'INR' }}</td>
+                    </tr> }
+                    @if (fee.tax != null) { <tr data-pdf-block>
+                        <td>Tax</td>
+                        <td>{{ fee.tax | currency: 'INR' }}</td>
+                    </tr> }
+                </tbody>
+                <tfoot>
+                    @if (fee.previouslyPaid > 0) {
+                    <tr data-pdf-block>
+                        <th scope="row">Previously Paid</th>
+                        <td>{{ fee.previouslyPaid | currency: 'INR' }}</td>
+                    </tr>
+                    }
+                    <tr data-pdf-block>
+                        <th scope="row">Amount Paid</th>
+                        <td>{{ payment.amount | currency: 'INR' }}</td>
+                    </tr>
+                    @if (fee.previouslyPaid > 0) {
+                    <tr data-pdf-block>
+                        <th scope="row">Total Paid</th>
+                        <td>{{ fee.totalPaid | currency: 'INR' }}</td>
+                    </tr>
+                    }
+                    <tr data-pdf-block>
+                        <th scope="row">Payment Method</th>
+                        <td>{{ payment.paymentMethod || '-' }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </section>
+
+        @if (payment.notes) {
+        <section class="invoice-section invoice-notes" data-pdf-block aria-labelledby="invoice-notes">
+            <h2 id="invoice-notes">Notes</h2>
+            <p>{{ payment.notes }}</p>
+        </section>
+        }
+        <footer class="invoice-footer" data-pdf-block>
+            <p>Authorized Signature</p>
+        </footer>
+    </article>
+    }
+</section>

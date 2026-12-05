@@ -1,4 +1,107 @@
 /* You can add global styles to this file, and also import other style files */
 @use './tailwind.css';
 @use './layout/layout.scss';
+@use './bootstrap-controls';
+@use './auth';
 @use 'primeicons/primeicons.css';
+
+.master-form {
+    font-size: 1rem;
+}
+
+.form-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.form-label {
+    margin: 0;
+    color: var(--text-color);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: inherit;
+}
+
+.form-required {
+    font-weight: inherit;
+}
+
+.form-field :is(.form-control, .p-inputtext, .p-textarea, .p-select-label, .p-inputnumber-input) {
+    min-width: 0;
+    font-size: 1rem;
+}
+
+.form-switch {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.form-validation {
+    color: var(--color-red-600, #dc2626);
+    font-size: 0.8rem;
+}
+
+.app-dark .form-validation {
+    color: var(--color-red-400, #f87171);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--surface-border);
+}
+
+
+.p-button {
+    transition: none !important;
+    animation: none !important;
+}
+
+.p-button:focus,
+.p-button:focus-visible {
+    box-shadow: none !important;
+}
+
+@media print {
+    @page { size: A4 portrait; margin: 10mm; }
+
+    body:has(.payment-invoice) {
+        background: #fff !important;
+        overflow: visible !important;
+
+        app-topbar,
+        app-sidebar,
+        .layout-mask,
+        p-toast,
+        .invoice-actions {
+            display: none !important;
+        }
+
+        .invoice-screen { width: 100%; }
+
+        .payment-invoice {
+            aspect-ratio: auto;
+            border-radius: 0;
+            padding: 0.875rem;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+
+            [data-pdf-block] { break-inside: avoid; }
+            .invoice-section h2 { break-after: avoid; }
+            thead { display: table-header-group; }
+        }
+
+        .layout-main-container,
+        .layout-main {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: 0 !important;
+        }
+    }
+}

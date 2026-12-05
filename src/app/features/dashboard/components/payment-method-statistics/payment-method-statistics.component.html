@@ -1,0 +1,32 @@
+@let result = section.state();
+<app-dashboard-panel class="fill-panel h-full" title="Payment Method Statistics" [status]="result.status" (retry)="section.retry()">
+    @if (result.status === 'ready') {
+        @if (methods().length) {
+            <div class="flex flex-1 flex-col gap-4">
+                @if (chartData(); as data) {
+                    <div class="relative min-h-48 min-w-0 flex-1">
+                        <div class="absolute inset-0">
+                            <p-chart type="doughnut" [data]="data" [options]="chartOptions" height="100%" ariaLabel="Collections by payment method" />
+                        </div>
+                    </div>
+                }
+                <dl class="m-0 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
+                    @for (method of methods(); track method.payment_method) {
+                        <div class="grid min-w-0 gap-1 rounded-border border border-surface bg-surface-50 px-3 py-2 dark:bg-surface-800">
+                            <dt class="flex min-w-0 items-center gap-2 text-sm font-medium">
+                                <span class="size-2.5 shrink-0 rounded-full" [style.background-color]="method.color" aria-hidden="true"></span>
+                                <span class="min-w-0 wrap-anywhere">{{ method.payment_method }}</span>
+                            </dt>
+                            <dd class="m-0 tabular-nums">
+                                <span class="block text-lg leading-tight font-bold wrap-anywhere">{{ method.total_amount | currency: 'INR' }}</span>
+                                <span class="mt-1 block text-xs text-muted-color">{{ method.total_transactions | number }} {{ method.total_transactions === 1 ? 'transaction' : 'transactions' }}</span>
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            </div>
+        } @else {
+            <p class="m-0 text-muted-color">No payments to show.</p>
+        }
+    }
+</app-dashboard-panel>

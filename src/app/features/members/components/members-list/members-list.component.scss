@@ -1,0 +1,88 @@
+.member-search {
+    min-width: min(100%, 25rem);
+}
+
+.member-search-icon {
+    position: absolute;
+    inset-inline-start: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-color-secondary);
+    pointer-events: none;
+}
+
+.member-search-input {
+    padding-inline-start: 2.25rem;
+}
+
+.member-column {
+    min-width: 12rem;
+}
+
+.member-view-panel {
+    overflow: hidden;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--content-border-radius);
+    background: var(--surface-card);
+}
+
+.member-details {
+    min-width: 0;
+    margin: 0;
+    padding: 0.5rem 1rem;
+
+    > div {
+        display: grid;
+        grid-template-columns: minmax(5rem, 27%) minmax(0, 1fr);
+        align-items: baseline;
+        gap: 0.75rem;
+        padding: 0.625rem 0;
+    }
+
+    > div + div {
+        border-top: 1px solid var(--surface-border);
+    }
+
+    dt {
+        color: var(--text-color-secondary);
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+.member-fees-heading {
+    margin: 0;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--surface-border);
+    background: var(--surface-hover);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.member-fees {
+    margin: 0;
+    padding: 0 1rem;
+    list-style: none;
+
+    li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding: 0.75rem 0;
+    }
+
+    li + li {
+        border-top: 1px solid var(--surface-border);
+    }
+}
+
+.member-fee-icon {
+    background: color-mix(in srgb, var(--primary-color) 10%, var(--surface-card));
+    color: var(--primary-color);
+}

@@ -20,7 +20,7 @@ import { AppFloatingConfigurator } from '../../layout/component/app.floatingconf
                             <h1 class="text-surface-900 dark:text-surface-0 font-bold text-4xl lg:text-5xl mb-2">Access Denied</h1>
                             <span class="text-muted-color mb-8">You do not have the necessary permisions. Please contact admins.</span>
                             <div class="col-span-12 mt-8 text-center">
-                                <p-button label="Go to Dashboard" routerLink="/" severity="warn" />
+                                <p-button label="Go to Dashboard" routerLink="/home/dashboard" severity="warn" />
                             </div>
                         </div>
                     </div>

@@ -1,0 +1,40 @@
+<div class="layout-topbar">
+    <button class="layout-menu-button layout-topbar-action" (click)="layoutService.onMenuToggle()">
+        <i class="pi pi-bars"></i>
+    </button>
+
+    <div class="layout-topbar-actions">
+        <div class="layout-config-menu">
+            <button type="button" class="layout-topbar-action" (click)="toggleDarkMode()">
+                <i
+                    [ngClass]="{ 'pi ': true, 'pi-moon': layoutService.isDarkTheme(), 'pi-sun': !layoutService.isDarkTheme() }"></i>
+            </button>
+            <div class="relative">
+                <button class="layout-topbar-action layout-topbar-action-highlight" pStyleClass="@next"
+                    enterFromClass="hidden" enterActiveClass="animate-scalein" leaveToClass="hidden"
+                    leaveActiveClass="animate-fadeout" [hideOnOutsideClick]="true">
+                    <i class="pi pi-palette"></i>
+                </button>
+                <app-configurator />
+            </div>
+        </div>
+        @if (displayName(); as name) {
+        <div class="layout-user-menu">
+            <button type="button" class="layout-user-button" [attr.aria-label]="'Account menu for ' + name"
+                aria-haspopup="menu" [attr.aria-expanded]="accountMenu.visible" (click)="toggleAccountMenu($event)">
+
+                <!-- <span class="layout-user-avatar" aria-hidden="true">
+                    {{ initials() }}
+                </span> -->
+
+                <span class="layout-user-name">{{ name }}</span>
+<!-- 
+                <i class="pi pi-chevron-down layout-user-arrow" aria-hidden="true"></i> -->
+            </button>
+
+            <p-menu #accountMenu [model]="accountItems" [popup]="true" appendTo="self" styleClass="layout-user-popup" (onHide)="runAccountAction()">
+            </p-menu>
+        </div>
+        }
+    </div>
+</div>

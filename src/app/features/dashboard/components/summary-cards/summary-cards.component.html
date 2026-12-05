@@ -1,0 +1,18 @@
+@let result = section.state();
+@if (result.status === 'ready') {
+    <section aria-labelledby="dashboard-summary-title">
+        <dl class="summary-grid m-0 grid gap-4">
+            @for (metric of metrics; track metric.key) {
+                <div class="summary-card" [attr.data-metric]="metric.key">
+                    <dt class="summary-label text-lg font-medium text-muted-color">
+                        <span class="summary-icon" aria-hidden="true"><i [class]="metric.icon"></i></span>
+                        {{ metric.label }}
+                    </dt>
+                    <dd class="summary-value">{{ metric.currency ? (result.data[metric.key] | currency: 'INR') : (result.data[metric.key] | number) }}</dd>
+                </div>
+            }
+        </dl>
+    </section>
+} @else {
+    <app-dashboard-panel title="Summary" [status]="result.status" (retry)="section.retry()" />
+}

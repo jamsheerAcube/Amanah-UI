@@ -1,0 +1,282 @@
+<section class="card events-page" aria-labelledby="events-heading">
+    <header class="events-heading">
+        <h3 id="events-heading">Events Calendar</h3>
+        <div class="flex flex-wrap gap-2">
+            <button pButton type="button" severity="secondary" outlined [disabled]="loading() || busy() || loadError()" (click)="manageCategories()">Manage Categories</button>
+            <button pButton type="button" [disabled]="loading() || busy() || !activeCategories().length" (click)="openForm()"><i class="pi pi-plus" aria-hidden="true"></i> Add Event</button>
+        </div>
+    </header>
+
+    @if (loading() || busy()) {
+        <p role="status" class="m-0"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> {{ loading() ? 'Loading events and categories…' : 'Working…' }}</p>
+    }
+    @if (loadError()) {
+        <div class="flex flex-wrap items-center gap-2" role="alert">
+            <span>Could not load events and categories.</span>
+            <button pButton type="button" outlined (click)="reload()">Retry</button>
+        </div>
+    } @else if (!loading() && !activeCategories().length) {
+        <p class="m-0 text-muted-color">Create or activate an event category to add events.</p>
+    } @else if (!loading() && !calendarEvents().length) {
+        <p class="m-0 text-muted-color">No upcoming events.</p>
+    }
+
+    <section aria-labelledby="upcoming-events">
+        <div class="events-summary">
+            @for (item of summary(); track item.category.id) {
+                <button type="button" [style.--category-color]="item.category.color" [disabled]="busy()" (click)="openCategory(item.category.id)" aria-haspopup="dialog">
+                    <i class="pi" [class]="item.category.icon || 'pi-calendar'" aria-hidden="true"></i>
+                    <span>{{ item.category.name }}</span>
+                    <strong>{{ item.count }}</strong>
+                </button>
+            }
+        </div>
+    </section>
+
+    <section class="min-w-0" aria-labelledby="calendar-period">
+        <div class="events-toolbar">
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Calendar navigation">
+                <button pButton type="button" severity="secondary" outlined aria-label="Previous period" (click)="navigate('prev')">
+                    <i class="pi pi-chevron-left" aria-hidden="true"></i>
+                </button>
+                <button pButton type="button" severity="secondary" outlined aria-label="Next period" (click)="navigate('next')">
+                    <i class="pi pi-chevron-right" aria-hidden="true"></i>
+                </button>
+                <button pButton type="button" severity="secondary" outlined (click)="navigate('today')">Today</button>
+            </div>
+            <h2 id="calendar-period" aria-live="polite">{{ title() }}</h2>
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Calendar view">
+                @for (option of views; track option.value) {
+                    <button pButton type="button" [outlined]="view() !== option.value" [attr.aria-pressed]="view() === option.value"
+                        (click)="changeView(option.value)">{{ option.label }}</button>
+                }
+            </div>
+        </div>
+        <div class="events-calendar-scroll" [class.events-week]="view() === 'timeGridWeek'" tabindex="0" role="region" aria-label="Calendar grid">
+            <full-calendar [options]="calendarOptions" [events]="calendarEvents()" />
+        </div>
+        <ul class="events-legend" aria-label="Event categories">
+            @for (category of categories(); track category.id) {
+                <li><span aria-hidden="true" [style.background]="category.color"></span>{{ category.name }}</li>
+            }
+        </ul>
+    </section>
+</section>
+
+<p-dialog header="Add Event" [visible]="dialog() === 'add'" (visibleChange)="!$event && closeDialog()"
+    [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false" [style]="{ width: 'min(36rem, 94vw)' }">
+    @if (dialog() === 'add') { <ng-container *ngTemplateOutlet="eventForm" /> }
+</p-dialog>
+
+<p-dialog header="Edit Event" [visible]="dialog() === 'edit'" (visibleChange)="!$event && returnToCategory()"
+    [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false" [style]="{ width: 'min(36rem, 94vw)' }">
+    @if (dialog() === 'edit') { <ng-container *ngTemplateOutlet="eventForm" /> }
+</p-dialog>
+
+<p-dialog header="Event Details" [visible]="dialog() === 'view'" (visibleChange)="!$event && returnToCategory()"
+    [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false" [style]="{ width: 'min(36rem, 94vw)' }">
+    @if (dialog() === 'view' ? selected() : null; as event) {
+        <div class="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-ground)] p-4">
+            <h2 class="mb-2 text-xl font-semibold">{{ event.title }}</h2>
+            <div class="flex flex-wrap gap-2">
+                @if (categoriesById().get(event.categoryId); as category) {
+                    <p-tag [value]="category.name" [style]="{ background: category.color, color: '#fff' }" />
+                }
+                <p-tag [value]="event.status" [severity]="statusSeverity(event.status)" />
+            </div>
+        </div>
+        <dl class="my-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div><dt class="text-muted-color">Start</dt><dd class="m-0">{{ event.startDate | date: 'mediumDate' }} · {{ event.startTime || 'All day' }}</dd></div>
+            <div><dt class="text-muted-color">End</dt><dd class="m-0">
+                @if (event.endDate || event.endTime) {
+                    {{ (event.endDate || event.startDate) | date: 'mediumDate' }} {{ event.endTime }}
+                } @else { — }
+            </dd></div>
+            <div class="sm:col-span-2"><dt class="text-muted-color">Location</dt><dd class="m-0 break-words">{{ event.location || '—' }}</dd></div>
+            @if (event.description) {
+                <div class="sm:col-span-2"><dt class="text-muted-color">Description</dt><dd class="m-0 whitespace-pre-wrap break-words">{{ event.description }}</dd></div>
+            }
+        </dl>
+        <div class="events-actions">
+            <button pButton [disabled]="busy()" type="button" severity="secondary" outlined (click)="returnToCategory()">{{ selectedCategory() ? 'Back' : 'Close' }}</button>
+            <button pButton [disabled]="busy()" type="button" severity="danger" outlined (click)="confirmDelete(event)"><i class="pi pi-trash" aria-hidden="true"></i> Delete</button>
+            <button pButton [disabled]="busy()" type="button" (click)="openForm(event)"><i class="pi pi-pencil" aria-hidden="true"></i> Edit</button>
+        </div>
+    }
+</p-dialog>
+
+<p-dialog [header]="selectedCategoryName() + ' Events'" [visible]="dialog() === 'category'" (visibleChange)="!$event && closeDialog()"
+    [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false" [style]="{ width: 'min(68rem, 94vw)' }">
+    @if (dialog() === 'category') {
+        <p-table [value]="categoryEvents()" dataKey="id" [scrollable]="true" [tableStyle]="{ 'min-width': '47rem' }"
+            [paginator]="categoryEvents().length > 8" [rows]="8">
+            <ng-template #header>
+                <tr>
+                    <th scope="col">Event Title</th>
+                    <th scope="col">Start Date</th>
+                    <th scope="col">End Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-event>
+                <tr>
+                    <td class="font-semibold">{{ event.title }}</td>
+                    <td>{{ event.startDate | date: 'mediumDate' }}</td>
+                    <td>{{ (event.endDate || (event.endTime ? event.startDate : null)) | date: 'mediumDate' }}</td>
+                    <td>{{ event.startTime || 'All day' }} @if (event.endTime) { – {{ event.endTime }} }</td>
+                    <td>{{ event.location || '—' }}</td>
+                    <td><p-tag [value]="event.status" [severity]="statusSeverity(event.status)" /></td>
+                    <td>
+                        <div class="flex gap-2">
+                            <button pButton [disabled]="busy()" type="button" outlined [attr.aria-label]="'View ' + event.title" (click)="viewEvent(event)"><i class="pi pi-eye" aria-hidden="true"></i></button>
+                            <button pButton [disabled]="busy()" type="button" outlined [attr.aria-label]="'Edit ' + event.title" (click)="editEvent(event)"><i class="pi pi-pencil" aria-hidden="true"></i></button>
+                            <button pButton [disabled]="busy()" type="button" severity="danger" outlined [attr.aria-label]="'Delete ' + event.title" (click)="confirmDelete(event)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            </ng-template>
+            <ng-template #emptymessage><tr><td colspan="7">No upcoming events in this category.</td></tr></ng-template>
+        </p-table>
+    }
+</p-dialog>
+
+<p-dialog header="Delete Event" [visible]="dialog() === 'delete'" (visibleChange)="!$event && returnToCategory()"
+    [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false" [style]="{ width: 'min(28rem, 94vw)' }">
+    @if (selected(); as event) {
+        <p>Delete <strong>{{ event.title }}</strong> from the calendar?</p>
+        <div class="events-actions">
+            <button pButton [disabled]="busy()" type="button" severity="secondary" outlined (click)="returnToCategory()">Cancel</button>
+            <button pButton [disabled]="busy()" type="button" severity="danger" (click)="remove()">Delete Event</button>
+        </div>
+    }
+</p-dialog>
+
+<p-dialog header="Manage Categories" [visible]="dialog() === 'manage'" (visibleChange)="!$event && closeDialog()"
+    [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false" [style]="{ width: 'min(54rem, 94vw)' }">
+    @if (dialog() === 'manage') {
+        <div class="mb-3 flex justify-end">
+            <button pButton type="button" [disabled]="busy()" (click)="openCategoryForm()"><i class="pi pi-plus" aria-hidden="true"></i> Add Category</button>
+        </div>
+        <p-table [value]="categories()" dataKey="id" [scrollable]="true" [tableStyle]="{ 'min-width': '30rem' }"
+            [rows]="8" [paginator]="categories().length > 8">
+            <ng-template #header>
+                <tr><th scope="col">Name</th><th scope="col">Color</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+            </ng-template>
+            <ng-template #body let-category>
+                <tr>
+                    <td>{{ category.name }}</td>
+                    <td><p-tag [value]="category.color" [style]="{ background: category.color, color: '#fff' }" /></td>
+                    <td><p-tag [value]="category.status === 1 ? 'Active' : 'Inactive'" [severity]="category.status === 1 ? 'success' : 'secondary'" /></td>
+                    <td><div class="flex gap-2">
+                        <button pButton type="button" outlined [disabled]="busy()" [attr.aria-label]="'Edit ' + category.name" (click)="openCategoryForm(category)"><i class="pi pi-pencil" aria-hidden="true"></i></button>
+                        <button pButton type="button" severity="danger" outlined [disabled]="busy()" [attr.aria-label]="'Delete ' + category.name" (click)="confirmCategoryDelete(category)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+                    </div></td>
+                </tr>
+            </ng-template>
+            <ng-template #emptymessage><tr><td colspan="4">No event categories yet.</td></tr></ng-template>
+        </p-table>
+    }
+</p-dialog>
+
+<p-dialog [header]="categorySelection() ? 'Edit Category' : 'Add Category'" [visible]="dialog() === 'category-form'"
+    (visibleChange)="!$event && manageCategories()" [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()"
+    [draggable]="false" [resizable]="false" [style]="{ width: 'min(32rem, 94vw)' }">
+    @if (dialog() === 'category-form') {
+        <form class="events-form" [formGroup]="categoryForm" (ngSubmit)="saveCategory()">
+            <div class="events-wide">
+                <label for="category-name">Category Name</label>
+                <input pInputText id="category-name" formControlName="name" maxlength="100" required />
+                @if (categoryForm.controls.name.touched && categoryForm.controls.name.invalid) {
+                    <small class="form-validation" role="alert">Enter a category name.</small>
+                }
+            </div>
+            <div class="events-wide">
+                <label for="category-description">Description</label>
+                <textarea pTextarea id="category-description" rows="3" formControlName="description"></textarea>
+            </div>
+            <div>
+                <label for="category-color">Display Color</label>
+                <input pInputText type="color" id="category-color" formControlName="color" required />
+            </div>
+            <div>
+                <label for="category-status">Status</label>
+                <p-select inputId="category-status" [options]="categoryStatuses" optionLabel="label" optionValue="value"
+                    formControlName="status" appendTo="body" styleClass="w-full" />
+            </div>
+            <div class="events-wide events-actions">
+                <button pButton type="button" severity="secondary" outlined [disabled]="busy()" (click)="manageCategories()">Cancel</button>
+                <button pButton type="submit" [disabled]="busy()">Save Category</button>
+            </div>
+        </form>
+    }
+</p-dialog>
+
+<p-dialog header="Delete Category" [visible]="dialog() === 'category-delete'" (visibleChange)="!$event && manageCategories()"
+    [modal]="true" [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false" [style]="{ width: 'min(28rem, 94vw)' }">
+    @if (categorySelection(); as category) {
+        <p>Delete <strong>{{ category.name }}</strong>?</p>
+        @if (categoryError()) { <p class="form-validation" role="alert">{{ categoryError() }}</p> }
+        <div class="events-actions">
+            <button pButton type="button" severity="secondary" outlined [disabled]="busy()" (click)="manageCategories()">Cancel</button>
+            <button pButton type="button" severity="danger" [disabled]="busy()" (click)="deleteCategory()">Delete Category</button>
+        </div>
+    }
+</p-dialog>
+
+<ng-template #eventForm>
+    <form class="events-form" [formGroup]="form" (ngSubmit)="save()">
+        <div class="events-wide">
+            <label for="event-title">Event Title <span aria-hidden="true">*</span></label>
+            <input pInputText id="event-title" formControlName="title" maxlength="200" required />
+            @if (form.controls.title.touched && form.controls.title.invalid) {
+                <small class="form-validation" role="alert">Enter an event title.</small>
+            }
+        </div>
+        <div class="events-wide">
+            <label for="event-description">Event Description</label>
+            <textarea pTextarea id="event-description" rows="3" formControlName="description"></textarea>
+        </div>
+        <div>
+            <label for="event-category">Event Category</label>
+            <p-select inputId="event-category" [options]="activeCategories()" optionLabel="name" optionValue="id"
+                formControlName="categoryId" placeholder="Select a category" appendTo="body" styleClass="w-full" />
+            @if (form.controls.categoryId.touched && form.controls.categoryId.invalid) {
+                <small class="form-validation" role="alert">Choose an event category.</small>
+            }
+        </div>
+        <div>
+            <label for="event-status">Status</label>
+            <p-select inputId="event-status" [options]="statuses" formControlName="status" appendTo="body" styleClass="w-full" />
+        </div>
+        <div>
+            <label for="event-start-date">Start Date <span aria-hidden="true">*</span></label>
+            <p-datepicker inputId="event-start-date" formControlName="startDate" dateFormat="dd M yy" appendTo="body" [fluid]="true" [showIcon]="true" [required]="true" [readonlyInput]="true" [minDate]="today()" />
+            @if (form.controls.startDate.touched && form.controls.startDate.invalid) {
+                <small class="form-validation" role="alert">Choose a start date.</small>
+            }
+        </div>
+        <div>
+            <label for="event-end-date">End Date</label>
+            <p-datepicker inputId="event-end-date" formControlName="endDate" dateFormat="dd M yy" appendTo="body" [fluid]="true" [showIcon]="true" [showClear]="true" [readonlyInput]="true" [minDate]="form.controls.startDate.value || today()" />
+        </div>
+        <div>
+            <label for="event-start-time">Start Time</label>
+            <input pInputText type="time" id="event-start-time" formControlName="startTime" />
+        </div>
+        <div>
+            <label for="event-end-time">End Time</label>
+            <input pInputText type="time" id="event-end-time" formControlName="endTime" />
+        </div>
+        <div class="events-wide">
+            <label for="event-location">Location</label>
+            <input pInputText id="event-location" formControlName="location" />
+        </div>
+        <div class="events-wide events-actions">
+            <button pButton [disabled]="busy()" type="button" severity="secondary" outlined (click)="returnToCategory()">Cancel</button>
+            <button pButton type="submit" [disabled]="busy()">Save Event</button>
+        </div>
+    </form>
+</ng-template>

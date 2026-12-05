@@ -1,0 +1,81 @@
+<section class="card min-w-0" aria-labelledby="fee-types-heading">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <h3 id="fee-types-heading" class="m-0 text-xl font-semibold">Fee Types</h3>
+        <p-button label="Add Fee Type" icon="pi pi-plus" (onClick)="openForm()" />
+    </div>
+
+    @if (loadError()) {
+    <div class="mb-4 flex items-center gap-3" role="alert">
+        <span class="text-red-600 dark:text-red-400">Failed to load fee types.</span>
+        <p-button label="Retry" size="small" [text]="true" (onClick)="load()" />
+    </div>
+    }
+
+    <p-table class="p-datatable-sm" [value]="records()" [loading]="loading()" dataKey="id"
+        [tableStyle]="{ 'min-width': '42rem' }">
+        <ng-template #header>
+            <tr>
+                <th scope="col">Sl No</th>
+                <th scope="col">Fee Code</th>
+                <th scope="col">Fee Name</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+            </tr>
+        </ng-template>
+        <ng-template #body let-fee let-rowIndex="rowIndex">
+            <tr>
+                <td>{{ rowIndex + 1 }}</td>
+                <td class="font-medium wrap-anywhere">{{ fee.code }}</td>
+                <td class="font-medium wrap-anywhere">{{ fee.name }}</td>
+                <td>
+                    <p-tag [value]="fee.status === 1 ? 'Active' : 'Inactive'"
+                        [severity]="fee.status === 1 ? 'success' : 'secondary'" />
+                </td>
+                <td>
+                    <div class="flex items-center gap-1">
+                        <p-button icon="pi pi-eye" [ariaLabel]="'View ' + fee.name" title="View" severity="secondary"
+                            [text]="true" (onClick)="viewed = fee" />
+                        <p-button icon="pi pi-pencil" [ariaLabel]="'Edit ' + fee.name" title="Edit" severity="secondary"
+                            [text]="true" (onClick)="openForm(fee.id)" />
+                        <p-button icon="pi pi-trash" [ariaLabel]="'Delete ' + fee.name" title="Delete" severity="danger"
+                            [text]="true" [loading]="deleting()" [disabled]="deleting()"
+                            (onClick)="confirmDelete(fee)" />
+                    </div>
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+            @if (!loading() && !loadError()) {
+            <tr>
+                <td colspan="5" class="py-10 text-center text-muted-color">No fee types available.</td>
+            </tr>
+            }
+        </ng-template>
+    </p-table>
+</section>
+
+<p-dialog header="View Fee Type" [visible]="viewed !== null" (onHide)="viewed = null" [modal]="true" [draggable]="false"
+    [resizable]="false" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
+    @if (viewed; as fee) {
+    <dl class="m-0 grid grid-cols-1 gap-4 wrap-anywhere sm:grid-cols-2">
+        <div>
+            <dt class="font-semibold">Code</dt>
+            <dd class="m-0 mt-1">{{ fee.code }}</dd>
+        </div>
+        <div>
+            <dt class="font-semibold">Name</dt>
+            <dd class="m-0 mt-1">{{ fee.name }}</dd>
+        </div>
+        <div>
+            <dt class="font-semibold">Status</dt>
+            <dd class="m-0 mt-1"><p-tag [value]="fee.status === 1 ? 'Active' : 'Inactive'"
+                    [severity]="fee.status === 1 ? 'success' : 'secondary'" /></dd>
+        </div>
+    </dl>
+    }
+    <ng-template #footer>
+        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="viewed = null" />
+    </ng-template>
+</p-dialog>
+
+<p-confirmdialog />

@@ -1,0 +1,12 @@
+.user-avatar {
+    display: inline-grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface-hover);
+    color: var(--primary-color);
+    font-size: 0.875rem;
+    font-weight: 600;
+}

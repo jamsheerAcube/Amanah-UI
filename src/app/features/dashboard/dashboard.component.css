@@ -1,0 +1,3 @@
+:host { display: block; min-width: 0; }
+
+.dashboard-grid > * { min-width: 0; }

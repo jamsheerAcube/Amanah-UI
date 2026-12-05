@@ -1,0 +1,24 @@
+.amanah-auth-page {
+    display: grid;
+    min-height: 100dvh;
+    place-items: center;
+    padding: 2rem 1rem;
+}
+
+.amanah-auth-card {
+    width: min(100%, 28rem);
+    padding: clamp(1.5rem, 5vw, 3rem);
+    border-radius: 1.25rem;
+    background: #fff;
+    color: #0f172a;
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--text-color) 7%, transparent);
+}
+
+.app-dark .amanah-auth-page {
+    background: #020617;
+}
+
+.app-dark .amanah-auth-card {
+    background: #0f172a;
+    color: #f8fafc;
+}

@@ -1,0 +1,13 @@
+diff --git a/controllers/paymentController.js b/controllers/paymentController.js
+--- a/controllers/paymentController.js
++++ b/controllers/paymentController.js
+@@ -4,8 +4,7 @@
+ exports.createPayment = async (req, res) => {
+     try {
+-        const { memberId } = req.params;
+-
+         const {
++            memberId,
+             transactionId,
+             amount,
+             paymentDate,

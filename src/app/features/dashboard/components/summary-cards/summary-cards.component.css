@@ -1,0 +1,58 @@
+.summary-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+.summary-card {
+    --metric-accent: var(--primary-color);
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-width: 0;
+    padding: 1.5rem 1.25rem;
+    padding-inline-end: 5rem;
+    border-radius: var(--content-border-radius);
+    background: var(--surface-card);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--text-color) 7%, transparent);
+    transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+.summary-card[data-metric='totalMembers'] { --metric-accent: var(--p-blue-500, var(--primary-color)); }
+.summary-card[data-metric='activeMembers'] { --metric-accent: var(--p-green-500, var(--primary-color)); }
+.summary-card[data-metric='pendingAmount'] { --metric-accent: var(--p-orange-500, var(--primary-color)); }
+.summary-card[data-metric='totalTransactions'] { --metric-accent: var(--p-violet-500, var(--primary-color)); }
+
+.summary-icon {
+    position: absolute;
+    inset-inline-end: 1.25rem;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    place-items: center;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--metric-accent) 18%, var(--surface-card));
+    color: var(--text-color);
+}
+
+.summary-icon i {
+    font-size: 1.5rem;
+}
+
+.summary-value {
+    grid-row: 1;
+    margin: 0;
+    color: var(--text-color);
+    font-size: clamp(1.625rem, 2.4vw, 0.75rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+}
+
+.summary-label {
+    grid-row: 2;
+    margin-top: 0.375rem;
+    overflow-wrap: anywhere;
+}
+

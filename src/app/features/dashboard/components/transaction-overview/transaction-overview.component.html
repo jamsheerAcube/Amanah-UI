@@ -1,0 +1,41 @@
+@let result = section.state();
+<app-dashboard-panel title="Transaction Overview" [status]="result.status" (retry)="section.retry()">
+    @if (result.status === 'ready') {
+        <p-table [value]="result.data" dataKey="payment_id" size="small" [tableStyle]="{ 'min-width': '37rem' }">
+            <ng-template #header>
+                <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Fee &amp; Period</th>
+                    <th scope="col">Payment Date</th>
+                    <th scope="col">Payment Method</th>
+                    <th scope="col" class="text-right">Amount</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-row>
+                <tr>
+                    <td>
+                        <span class="block font-medium">{{ row.member_name || '-' }}</span>
+                        <span class="block text-sm text-muted-color">Member ID {{ row.member_id }}</span>
+                    </td>
+                    <td>
+                        <span class="block">{{ row.fee_type || row.period_type }}</span>
+                        <span class="block whitespace-nowrap text-sm text-muted-color">{{ row.period_key || row.financial_year }}</span>
+                    </td>
+                    <td>
+                        <span class="block whitespace-nowrap">{{ row.payment_date | date: 'dd-MM-yyyy': '+0530' }}</span>
+                        @if (row.reference_number) {
+                            <span class="block text-sm text-muted-color wrap-anywhere">{{ row.reference_number }}</span>
+                        }
+                    </td>
+                    <td>{{ row.payment_method }}</td>
+                    <td class="whitespace-nowrap text-right font-semibold tabular-nums">{{ row.amount | currency: 'INR' }}</td>
+                    <td><p-tag [value]="row.status" [severity]="statusSeverity(row.status)" /></td>
+                </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+                <tr><td colspan="6" class="text-center text-muted-color">No recent transactions.</td></tr>
+            </ng-template>
+        </p-table>
+    }
+</app-dashboard-panel>

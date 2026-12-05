@@ -1,0 +1,319 @@
+diff --git a/models/memberTransactionsModel.js b/models/memberTransactionsModel.js
+new file mode 100644
+index 0000000..9a96591
+--- /dev/null
++++ b/models/memberTransactionsModel.js
+@@ -0,0 +1,143 @@
++const db = require('../config/db');
++const generation = require('../services/memberTransactionGeneration');
++
++const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' });
++const today = () => calendar.format(new Date());
++const iso = date => date.toISOString().slice(0, 10);
++const dateAt = (year, month, day) => iso(new Date(Date.UTC(year, month, day)));
++const yearOf = date => Number(date.slice(0, 4)) - (date.slice(5, 7) < '03' ? 1 : 0);
++const cents = amount => Math.round(Number(amount) * 100);
++const methods = new Set(['Cash', 'UPI', 'Bank Transfer']);
++
++function reject(status, message) {
++    throw Object.assign(new Error(message), { status });
++}
++
++async function withMember(id, lock, work) {
++    const connection = await db.getConnection();
++    try {
++        await connection.beginTransaction();
++        const [rows] = await connection.query(
++            'SELECT id, created_at FROM members WHERE id = ?' + (lock ? ' FOR UPDATE' : ''), [id]
++        );
++        if (!rows.length) reject(404, 'Member not found.');
++        const result = await work(connection, rows[0]);
++        await connection.commit();
++        return result;
++    } catch (error) {
++        await connection.rollback();
++        throw error;
++    } finally {
++        connection.release();
++    }
++}
++
++async function getLedger(connection, member, requestedYear, date, generate = false) {
++    const current = yearOf(date);
++    const earliest = member.created_at ? Math.min(yearOf(calendar.format(member.created_at)), current) : current;
++    const year = requestedYear ?? current;
++    if (year < earliest || year > current) reject(400, 'Select an available financial year.');
++    const years = Array.from({ length: current - earliest + 1 }, (_, index) => current - index);
++    const bounds = [member.id, dateAt(year, 2, 1), dateAt(year + 1, 2, 1)];
++    const fetchStored = async () => (await connection.query(
++        "SELECT id AS transactionId, fee_type_id AS feeTypeId, fee_type_name AS feeTypeName, frequency, " +
++        "DATE_FORMAT(period_start, '%Y-%m-%d') AS periodStart, DATE_FORMAT(period_end, '%Y-%m-%d') AS periodEnd, " +
++        "expected_amount AS expected FROM member_fee_transactions WHERE member_id = ? AND period_start >= ? AND period_start < ?", bounds
++    ))[0];
++
++    let stored = await fetchStored();
++    const newPeriods = new Set();
++    if (generate) {
++        const missing = await generation.missingCharges(connection, member.id, year, stored);
++        if (missing.length) {
++            await connection.query(
++                'INSERT INTO member_fee_transactions (member_id, fee_type_id, fee_type_name, frequency, period_start, period_end, expected_amount) VALUES ?',
++                [missing]
++            );
++            for (const [, feeTypeId, , , periodStart] of missing) newPeriods.add(feeTypeId + '/' + periodStart);
++            stored = await fetchStored();
++        }
++    }
++
++    const [payments] = await connection.query(
++        "SELECT p.id, p.transaction_id AS transactionId, p.request_id AS requestId, p.amount, " +
++        "DATE_FORMAT(p.payment_date, '%Y-%m-%d') AS paymentDate, p.method, p.reference_number AS reference, " +
++        "t.fee_type_name AS feeTypeName, DATE_FORMAT(t.period_start, '%Y-%m-%d') AS periodStart, " +
++        "DATE_FORMAT(t.period_end, '%Y-%m-%d') AS periodEnd " +
++        "FROM member_fee_payments p JOIN member_fee_transactions t ON t.id = p.transaction_id " +
++        "WHERE t.member_id = ? AND t.period_start >= ? AND t.period_start < ? ORDER BY p.payment_date DESC, p.id DESC", bounds
++    );
++    const paidByCharge = new Map();
++    for (const payment of payments) {
++        const prior = paidByCharge.get(payment.transactionId);
++        paidByCharge.set(payment.transactionId, {
++            cents: (prior?.cents ?? 0) + cents(payment.amount),
++            lastDate: prior?.lastDate ?? payment.paymentDate
++        });
++    }
++    const totals = { expected: 0, paid: 0, outstanding: 0 };
++    const transactions = stored.map(charge => {
++        const expected = cents(charge.expected);
++        const payment = paidByCharge.get(charge.transactionId);
++        const paid = payment?.cents ?? 0;
++        const outstanding = expected - paid;
++        const isNew = newPeriods.has(charge.feeTypeId + '/' + charge.periodStart);
++        const status = outstanding === 0 ? 'Paid' : paid > 0 ? 'Partial' : !isNew && charge.periodEnd < date ? 'Overdue' : 'Pending';
++        totals.expected += expected;
++        totals.paid += paid;
++        totals.outstanding += outstanding;
++        return { ...charge, expected: Number(charge.expected), paid: paid / 100, outstanding: outstanding / 100, status, lastPaymentDate: payment?.lastDate ?? null };
++    }).sort((a, b) => a.periodStart.localeCompare(b.periodStart) || a.feeTypeId - b.feeTypeId);
++    const summary = { expected: totals.expected / 100, paid: totals.paid / 100, outstanding: totals.outstanding / 100 };
++    return { year, years, transactions, payments, summary };
++}
++
++function load(id, year, generate = false) {
++    return withMember(id, generate, async (connection, member) => {
++        const ledger = await getLedger(connection, member, year, today(), generate);
++        return {
++            year: ledger.year, years: ledger.years, summary: ledger.summary,
++            transactions: ledger.transactions.map(({ transactionId, ...charge }) => ({ id: transactionId, ...charge })),
++            history: ledger.payments.map(({ transactionId, requestId, ...payment }) => ({ ...payment, amount: Number(payment.amount) }))
++        };
++    });
++}
++
++exports.get = (id, year) => load(id, year);
++exports.generate = (id, year) => load(id, year, true);
++
++function validDate(value) {
++    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
++    const parsed = new Date(value);
++    return Number.isFinite(parsed.getTime()) && iso(parsed) === value;
++}
++
++exports.record = (id, payment) => {
++    const { feeTypeId, periodStart, requestId, amount, paymentDate, method, reference } = payment;
++    const date = today();
++    if (!Number.isSafeInteger(feeTypeId) || feeTypeId < 1 || !validDate(periodStart) || !validDate(paymentDate) ||
++        paymentDate > date || !methods.has(method) || typeof amount !== 'number' || amount <= 0 ||
++        amount > 99999999.99 || cents(amount) / 100 !== amount ||
++        typeof requestId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId) ||
++        (reference != null && (typeof reference !== 'string' || reference.length > 100))) {
++        reject(400, 'Enter valid payment details and a positive amount with up to two decimal places.');
++    }
++    const normalizedReference = reference?.trim() || null;
++    // The member row lock serializes payments with other payments and member edits.
++    return withMember(id, true, async (connection, member) => {
++        const ledger = await getLedger(connection, member, yearOf(periodStart), date);
++        const fee = ledger.transactions.find(charge => charge.feeTypeId === feeTypeId && charge.periodStart === periodStart);
++        if (!fee) reject(404, 'This fee period is unavailable.');
++        const prior = ledger.payments.find(entry => entry.transactionId === fee.transactionId && entry.requestId === requestId);
++        if (prior) {
++            if (cents(prior.amount) === cents(amount) && prior.paymentDate === paymentDate && prior.method === method && prior.reference === normalizedReference) return;
++            reject(409, 'This payment request has already been used.');
++        }
++        if (cents(amount) > cents(fee.outstanding)) reject(409, 'Payment exceeds the current outstanding balance. Reload and try again.');
++
++        await connection.query(
++            'INSERT INTO member_fee_payments (transaction_id, request_id, amount, payment_date, method, reference_number) VALUES (?, ?, ?, ?, ?, ?)',
++            [fee.transactionId, requestId, amount, paymentDate, method, normalizedReference]
++        );
++    });
++};
+diff --git a/services/memberTransactionGeneration.js b/services/memberTransactionGeneration.js
+new file mode 100644
+index 0000000..b8a9bcc
+--- /dev/null
++++ b/services/memberTransactionGeneration.js
+@@ -0,0 +1,29 @@
++const members = require('../models/memberModel');
++const feeTypes = require('../models/feeTypeModel');
++
++const frequencyByCode = new Map([['MONTHLY', 'Monthly'], ['YEARLY', 'Yearly']]);
++const dateAt = (year, month, day) => new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
++
++exports.missingCharges = async (connection, memberId, year, stored) => {
++    const member = await members.getById(memberId, connection);
++    if (!member.feeAssignments.length) return [];
++
++    const codes = new Map((await feeTypes.getAll(connection)).map(type => [type.id, type.code]));
++    const existing = new Map(stored.map(charge => [charge.feeTypeId + '/' + charge.periodStart, charge.frequency]));
++    const frequencies = new Map(stored.map(charge => [charge.feeTypeId, charge.frequency]));
++    const charges = [];
++    for (const { feeTypeId, feeTypeName, amount } of member.feeAssignments) {
++        const frequency = frequencies.get(feeTypeId) ?? frequencyByCode.get(codes.get(feeTypeId)?.trim().toUpperCase());
++        if (!frequency || !Number.isFinite(Number(amount)) || Number(amount) <= 0) continue;
++        const monthly = frequency === 'Monthly';
++        for (let month = 2; month < (monthly ? 14 : 3); month++) {
++            const periodStart = dateAt(year, month, 1);
++            const key = feeTypeId + '/' + periodStart;
++            if (existing.has(key)) continue;
++            existing.set(key, frequency);
++            const periodEnd = monthly ? dateAt(year, month + 1, 0) : dateAt(year + 1, 2, 0);
++            charges.push([memberId, feeTypeId, feeTypeName, frequency, periodStart, periodEnd, amount]);
++        }
++    }
++    return charges;
++};
+diff --git a/controllers/memberTransactionsController.js b/controllers/memberTransactionsController.js
+new file mode 100644
+index 0000000..7073670
+--- /dev/null
++++ b/controllers/memberTransactionsController.js
+@@ -0,0 +1,33 @@
++const transactions = require('../models/memberTransactionsModel');
++
++function handle(action) {
++    return async (req, res) => {
++        try {
++            const id = Number(req.params.id);
++            if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(id) || id < 1) {
++                return res.status(400).json({ message: 'Invalid member ID.' });
++            }
++            await action(req, res, id);
++        } catch (error) {
++            if (error.status) return res.status(error.status).json({ message: error.message });
++            console.error('Member transactions request failed:', error.code ?? error.name);
++            res.status(500).json({ message: 'Unable to process member transactions.' });
++        }
++    };
++}
++
++const load = (action) => handle(async (req, res, id) => {
++    const year = req.query.year;
++    if (year !== undefined && (typeof year !== 'string' || !/^\d{4}$/.test(year))) {
++        return res.status(400).json({ message: 'Invalid financial year.' });
++    }
++    res.json(await action(id, year === undefined ? undefined : Number(year)));
++});
++
++exports.get = load(transactions.get);
++exports.generate = load(transactions.generate);
++
++exports.record = handle(async (req, res, id) => {
++    await transactions.record(id, req.body ?? {});
++    res.status(204).end();
++});
+diff --git a/migrations/001_member_transactions.sql b/migrations/001_member_transactions.sql
+new file mode 100644
+index 0000000..f6c7ef0
+--- /dev/null
++++ b/migrations/001_member_transactions.sql
+@@ -0,0 +1,24 @@
++CREATE TABLE IF NOT EXISTS member_fee_transactions (
++    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
++    member_id INT NOT NULL,
++    fee_type_id INT NOT NULL,
++    fee_type_name VARCHAR(255) NOT NULL,
++    frequency ENUM('Monthly', 'Yearly') NOT NULL,
++    period_start DATE NOT NULL,
++    period_end DATE NOT NULL,
++    expected_amount DECIMAL(10, 2) NOT NULL,
++    UNIQUE KEY uq_member_fee_period (member_id, fee_type_id, period_start),
++    KEY ix_member_fee_year (member_id, period_start)
++) ENGINE=InnoDB;
++
++CREATE TABLE IF NOT EXISTS member_fee_payments (
++    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
++    transaction_id BIGINT UNSIGNED NOT NULL,
++    request_id CHAR(36) NOT NULL,
++    amount DECIMAL(10, 2) NOT NULL,
++    payment_date DATE NOT NULL,
++    method ENUM('Cash', 'UPI', 'Bank Transfer') NOT NULL,
++    reference_number VARCHAR(100),
++    UNIQUE KEY uq_payment_request (transaction_id, request_id),
++    CONSTRAINT fk_payment_transaction FOREIGN KEY (transaction_id) REFERENCES member_fee_transactions (id)
++) ENGINE=InnoDB;
+diff --git a/routes/memeberRoutes.js b/routes/memeberRoutes.js
+index 5468ade..860df55 100644
+--- a/routes/memeberRoutes.js
++++ b/routes/memeberRoutes.js
+@@ -2,10 +2,14 @@ const express = require('express');
+ const router = express.Router();
+ 
+ const memberController = require('../controllers/memberController');
++const transactions = require('../controllers/memberTransactionsController');
+ const upload = require('../middleware/memberUpload');
+ 
+ router.get('/', memberController.getAll);
+ router.get('/:id', memberController.getById);
++router.get('/:id/transactions', transactions.get);
++router.post('/:id/transactions/generate', transactions.generate);
++router.post('/:id/transactions/payments', transactions.record);
+ 
+ router.post(
+     '/',
+diff --git a/models/memberModel.js b/models/memberModel.js
+index 8ee8143..8a4dc90 100644
+--- a/models/memberModel.js
++++ b/models/memberModel.js
+@@ -59,8 +59,8 @@ exports.getAll = async (search = '', page = 1, pageSize = 10) => {
+     };
+ };
+ 
+-exports.getById = async (id) => {
+-    const [members] = await db.query(
++exports.getById = async (id, connection = db) => {
++    const [members] = await connection.query(
+         'SELECT * FROM members WHERE id = ?',
+         [id]
+     );
+@@ -69,14 +69,14 @@ exports.getById = async (id) => {
+ 
+     const member = members[0];
+ 
+-    const [assignments] = await db.query(`
++    const [assignments] = await connection.query(`
+         SELECT
+             fa.fee_type_id AS feeTypeId,
+             ft.name AS feeTypeName,
+             fa.amount
+         FROM member_fee_assignments fa
+         INNER JOIN fee_types ft ON ft.id = fa.fee_type_id
+-        WHERE fa.member_id = ?
++        WHERE fa.member_id = ? ORDER BY fa.id
+     `, [id]);
+ 
+     return {
+diff --git a/models/feeTypeModel.js b/models/feeTypeModel.js
+index 23b2d01..3ee44cd 100644
+--- a/models/feeTypeModel.js
++++ b/models/feeTypeModel.js
+@@ -2,8 +2,8 @@ const db = require('../config/db');
+ 
+ const FeeTypeModel = {
+ 
+-    getAll: async () => {
+-        const [rows] = await db.query(
++    getAll: async (connection = db) => {
++        const [rows] = await connection.query(
+             'SELECT * FROM fee_types ORDER BY id DESC'
+         );
+         return rows;

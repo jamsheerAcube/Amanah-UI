@@ -1,0 +1,15 @@
+<section class="details-panel" aria-label="Member information">
+    <h4 class="details-panel-title"><i class="pi pi-user" aria-hidden="true"></i> Member Information</h4>
+    <dl>
+        <div><dt>Member Name</dt><dd>{{ member().name }}</dd></div>
+        <div><dt>Member ID</dt><dd><p-tag [value]="(member().member_id ?? member().id)?.toString() ?? '-'" /></dd></div>
+        <div><dt>Phone Number</dt><dd>{{ member().phone || '-' }}</dd></div>
+        <div><dt>Address</dt><dd class="whitespace-pre-line">{{ member().address || '-' }}</dd></div>
+        @if (active() !== undefined) {
+            <div>
+                <dt>Status</dt>
+                <dd><p-tag [value]="active() ? 'Active' : 'Inactive'" [severity]="active() ? 'success' : 'danger'" /></dd>
+            </div>
+        }
+    </dl>
+</section>

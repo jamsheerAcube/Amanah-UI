@@ -1,0 +1,14 @@
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.dashboard-panel {
+    background: var(--surface-card);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--text-color) 7%, transparent);
+}
+
+:host(.fill-panel) .dashboard-panel {
+    display: flex;
+    flex-direction: column;
+}

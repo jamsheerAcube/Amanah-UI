@@ -1,0 +1,129 @@
+<section class="card min-w-0" aria-labelledby="members-heading">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:gap-4">
+        <h3 id="members-heading" class="m-0 text-xl font-semibold">Members</h3>
+        <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-3 sm:w-auto sm:flex-nowrap">
+            <div class="member-search relative min-w-0 flex-1">
+                <i class="pi pi-search member-search-icon" aria-hidden="true"></i>
+                <input #searchInput pInputText type="search" class="form-control member-search-input w-full"
+                    aria-label="Search by member ID, name, or phone number" placeholder="Search by ID, name, or phone"
+                    (input)="searchMembers(searchInput.value)" />
+            </div>
+            <p-button class="shrink-0" label="Add Member" icon="pi pi-plus" [disabled]="actionPending()"
+                (onClick)="addMember()" />
+        </div>
+    </div>
+
+    @if (loadFailed()) {
+    <div class="mb-4 flex items-center gap-3" role="alert">
+        <span class="text-red-600 dark:text-red-400">Failed to load members.</span>
+        <p-button label="Retry" size="small" [text]="true" (onClick)="load()" />
+    </div>
+    }
+
+    <p-table class="p-datatable-sm" [value]="records()" dataKey="id" [loading]="loading()" [paginator]="true"
+        [lazy]="true" [lazyLoadOnInit]="false" [first]="first()" [rows]="pageSize()" [totalRecords]="totalRecords()"
+        [rowsPerPageOptions]="[10, 25, 50]" [showCurrentPageReport]="true"
+        currentPageReportTemplate="{first}–{last} of {totalRecords} members"
+        (onPage)="changePage($event.first, $event.rows)" [tableStyle]="{ 'min-width': '40rem' }">
+        <ng-template #header>
+            <tr>
+                <th scope="col" class="whitespace-nowrap">#</th>
+                <th scope="col" class="whitespace-nowrap">Member ID</th>
+                <th scope="col" class="member-column">Member Name</th>
+                <th scope="col" class="whitespace-nowrap">Phone Number</th>
+                <th scope="col">Address</th>
+                <th scope="col">Actions</th>
+            </tr>
+        </ng-template>
+        <ng-template #body let-member let-rowIndex="rowIndex">
+            <tr>
+                <td class="tabular-nums">{{ rowIndex + 1 }}</td>
+                <td class="tabular-nums">{{ member.member_id ?? member.id }}</td>
+                <td class="font-medium wrap-anywhere">{{ member.name }}</td>
+                <td class="whitespace-nowrap">{{ member.phone || '-' }}</td>
+                <td class="whitespace-pre-line wrap-anywhere">{{ member.address || '-' }}</td>
+                <td>
+                    <div class="flex items-center gap-1">
+                        <p-button icon="pi pi-eye" [ariaLabel]="'View ' + member.name" title="View" severity="secondary"
+                            [text]="true" [disabled]="actionPending()" (onClick)="viewMember(member)" />
+                        <p-button icon="pi pi-pencil" [ariaLabel]="'Edit ' + member.name" title="Edit"
+                            severity="secondary" [text]="true" [disabled]="actionPending()"
+                            (onClick)="editMember(member)" />
+                        <a pButton class="p-button-text p-button-secondary" [routerLink]="[member.id, 'transactions']"
+                            [attr.aria-label]="'Transactions for ' + member.name" title="Transactions">
+                            <span class="pi pi-receipt" aria-hidden="true"></span>
+                        </a>
+                        <p-button icon="pi pi-trash" [ariaLabel]="'Delete ' + member.name" title="Delete"
+                            severity="danger" [text]="true" [disabled]="actionPending()"
+                            (onClick)="confirmDelete(member)" />
+                    </div>
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+            @if (!loading() && !loadFailed()) {
+            <tr>
+                <td colspan="6" class="py-10 text-center text-muted-color">{{ search() ? 'No members match your search.'
+                    : 'No members available.' }}</td>
+            </tr>
+            }
+        </ng-template>
+    </p-table>
+</section>
+
+@if (dialog(); as member) {
+<p-dialog header="Member Details" [visible]="true" (visibleChange)="!$event && dialog.set(null)" [modal]="true"
+    [draggable]="false" [resizable]="false" [style]="{ width: '40rem', maxWidth: 'calc(100vw - 2rem)' }">
+    <div class="member-view-panel">
+        <dl class="member-details">
+            <div>
+                <dt>Member ID</dt>
+                <dd>{{ member.member_id }}</dd>
+            </div>
+            <div>
+                <dt>Name</dt>
+                <dd>{{ member.name }}</dd>
+            </div>
+            <div>
+                <dt>Status</dt>
+                <dd><p-tag [value]="member.is_active ? 'Active' : 'Inactive'"
+                        [severity]="member.is_active ? 'success' : 'danger'" /></dd>
+            </div>
+            <div>
+                <dt>Phone</dt>
+                <dd>{{ member.phone || '—' }}</dd>
+            </div>
+            <div>
+                <dt>Address</dt>
+                <dd class="whitespace-pre-line">{{ member.address || '—' }}</dd>
+            </div>
+        </dl>
+    </div>
+
+    <section aria-labelledby="member-assigned-fees-heading" class="member-view-panel mt-4">
+        <h4 id="member-assigned-fees-heading" class="member-fees-heading">Assigned Fees</h4>
+        @if (member.feeAssignments.length) {
+        <ul class="member-fees">
+            @for (fee of member.feeAssignments; track fee.feeTypeId) {
+            <li>
+                <span class="member-fee-icon grid size-8 shrink-0 place-items-center rounded-border"
+                    aria-hidden="true"><i class="pi pi-wallet"></i></span>
+                <div class="flex min-w-0 flex-[1_1_5rem] flex-col gap-1">
+                    <span class="font-medium wrap-anywhere">{{ fee.feeTypeName }}</span>
+                </div>
+                <span class="ml-auto whitespace-nowrap font-semibold tabular-nums">{{ fee.amount | currency: 'INR'
+                    }}</span>
+            </li>
+            }
+        </ul>
+        } @else {
+        <p class="m-0 p-4 text-sm text-muted-color">No fees assigned.</p>
+        }
+    </section>
+
+    <ng-template #footer>
+        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="dialog.set(null)" />
+    </ng-template>
+</p-dialog>
+}
+<p-confirmdialog [style]="{ minWidth: 'min(24rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)' }" />

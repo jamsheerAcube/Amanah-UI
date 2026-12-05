@@ -1,0 +1,35 @@
+@let result = section.state();
+<app-dashboard-panel title="Recent Payments" [status]="result.status" (retry)="section.retry()">
+    @if (result.status === 'ready') {
+        <p-table size="small" [value]="result.data" dataKey="id" [tableStyle]="{ 'min-width': '48rem' }">
+            <ng-template #header>
+                <tr>
+                    <th scope="col">Member Name</th>
+                    <th scope="col">Member ID</th>
+                    <th scope="col">Payment Date</th>
+                    <th scope="col">Fee Type</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Method</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-row>
+                <tr>
+                    <td>{{ row.memberName }}</td>
+                    <td>{{ row.memberId ?? '-' }}</td>
+                    <td>{{ row.paymentDate | date: 'dd-MM-yyyy' }}</td>
+                    <td>{{ row.feeType ?? '-' }}</td>
+                    <td>{{ row.amount | currency: 'INR' }}</td>
+                    <td>{{ row.paymentMethod }}</td>
+                    <td><p-tag [value]="row.paymentStatus" severity="success" /></td>
+                    <td><p-button icon="pi pi-eye" [routerLink]="['/home/payments', row.id]" [text]="true" size="small"
+                            [ariaLabel]="'View payment for ' + row.memberName" /></td>
+                </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+                <tr><td colspan="8" class="text-center text-muted-color">No recent payments.</td></tr>
+            </ng-template>
+        </p-table>
+    }
+</app-dashboard-panel>

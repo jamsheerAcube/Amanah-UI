@@ -1,0 +1,88 @@
+diff --git a/models/paymentModel.js b/models/paymentModel.js
+index a022cbb..5e87926 100644
+--- a/models/paymentModel.js
++++ b/models/paymentModel.js
+@@ -140,9 +140,12 @@ exports.create = async (paymentData) => {
+ 
+ 
+ 
+-exports.getAll = async (page, pageSize) => {
++exports.getAll = async (page, pageSize, memberRecordId) => {
+     const offset = (page - 1) * pageSize;
+ 
++    const where = memberRecordId === undefined ? '' : 'WHERE t.member_id = ?';
++    const filters = memberRecordId === undefined ? [] : [memberRecordId];
++
+     // Fetch paginated payment records
+     const [rows] = await db.execute(
+         `SELECT
+@@ -150,7 +153,10 @@ exports.getAll = async (page, pageSize) => {
+             m.member_id AS memberId,
+             m.address AS memberAddress,
+             m.name AS memberName,
+-            p.transaction_id AS transactionId,
++            p.transaction_id AS transactionId,
++            t.period_type AS feeType,
++            t.period_key AS transactionDetails,
++            t.status AS paymentStatus,
+             p.amount,
+             DATE_FORMAT(p.payment_date, '%Y-%m-%d') AS paymentDate,
+             p.payment_method AS paymentMethod,
+@@ -160,9 +166,10 @@ exports.getAll = async (page, pageSize) => {
+             ON t.id = p.transaction_id
+          INNER JOIN members m
+             ON m.id = t.member_id
++         ${where}
+          ORDER BY p.payment_date DESC, p.id DESC
+          LIMIT ? OFFSET ?`,
+-        [pageSize, offset]
++        [...filters, pageSize, offset]
+     );
+ 
+     // Fetch total payment count
+@@ -172,7 +179,8 @@ exports.getAll = async (page, pageSize) => {
+          INNER JOIN transactions t
+             ON t.id = p.transaction_id
+          INNER JOIN members m
+-            ON m.id = t.member_id`
++            ON m.id = t.member_id
++         ${where}`, filters
+     );
+ 
+     return {
+diff --git a/controllers/paymentController.js b/controllers/paymentController.js
+index 2c1a971..131af0d 100644
+--- a/controllers/paymentController.js
++++ b/controllers/paymentController.js
+@@ -7,7 +7,13 @@ const paymentModel = require('../models/paymentModel');
+ 
+ exports.getAll = async (req, res) => {
+     try {
+-        let { page = '1', pageSize = '10' } = req.query;
++        const { memberId } = req.query;
++        let { page = '1', pageSize = '10' } = req.query;
++        const memberRecordId = memberId === undefined ? undefined : Number(memberId);
++        if (memberId !== undefined && (typeof memberId !== 'string' || !/^\d+$/.test(memberId) ||
++            !Number.isSafeInteger(memberRecordId) || memberRecordId < 1)) {
++            return res.status(400).json({ success: false, message: 'Invalid member ID.' });
++        }
+ 
+         page = Number(page);
+         pageSize = Number(pageSize);
+@@ -26,7 +32,7 @@ exports.getAll = async (req, res) => {
+             });
+         }
+ 
+-        const result = await paymentModel.getAll(page, pageSize);
++        const result = await paymentModel.getAll(page, pageSize, memberRecordId);
+ 
+         const totalPages = Math.ceil(
+             result.totalRecords / pageSize
+@@ -36,6 +42,7 @@ exports.getAll = async (req, res) => {
+             success: true,
+             message: 'Payments retrieved successfully',
+             data: result.data,
++            ...(memberRecordId !== undefined && { memberRecordId }),
+             pagination: {
+                 totalRecords: result.totalRecords,
+                 currentPage: page,

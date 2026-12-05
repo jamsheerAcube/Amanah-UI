@@ -1,0 +1,63 @@
+diff --git a/controllers/memberController.js b/controllers/memberController.js
+--- a/controllers/memberController.js
++++ b/controllers/memberController.js
+@@ -134,9 +134,23 @@ exports.create = async (req, res) => {
+ // GET ALL MEMBERS
+ exports.getAll = async (req, res) => {
+     try {
+-        const members = await Member.getAll();
++        const { search, page, pageSize } = req.query;
++        if (search === undefined && page === undefined && pageSize === undefined) {
++            return res.json(await Member.getAll());
++        }
++
++        const pageNumber = page === undefined ? 1 : Number(page);
++        const size = pageSize === undefined ? 10 : Number(pageSize);
++        if ((search !== undefined && typeof search !== 'string') ||
++            (page !== undefined && (typeof page !== 'string' || !/^\d+$/.test(page))) ||
++            (pageSize !== undefined && (typeof pageSize !== 'string' || !/^\d+$/.test(pageSize))) ||
++            !Number.isSafeInteger(pageNumber) || pageNumber < 1 ||
++            !Number.isSafeInteger(size) || size < 1 || size > 100 ||
++            !Number.isSafeInteger((pageNumber - 1) * size)) {
++            return res.status(400).json({ success: false, message: 'Invalid search or pagination parameters.' });
++        }
+ 
+-        res.json(members);
++        res.json(await Member.getAll({ search: search?.trim() ?? '', page: pageNumber, pageSize: size }));
+ 
+     } catch (error) {
+         res.status(500).json({
+diff --git a/models/memberModel.js b/models/memberModel.js
+--- a/models/memberModel.js
++++ b/models/memberModel.js
+@@ -1,6 +1,12 @@
+ const db = require('../config/db');
+ 
+-exports.getAll = async () => {
++exports.getAll = async (options) => {
++    const { search = '', page = 1, pageSize = 10 } = options ?? {};
++    const pattern = '%' + search.replace(/[!%_]/g, (character) => '!' + character) + '%';
++    const where = search ? " WHERE (CAST(id AS CHAR) LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR phone LIKE ? ESCAPE '!')" : '';
++    const filters = search ? [pattern, pattern, pattern] : [];
++    const pagination = options ? ' LIMIT ? OFFSET ?' : '';
++    const params = options ? [...filters, pageSize, (page - 1) * pageSize] : filters;
+     const [members] = await db.query(`
+         SELECT
+             id,
+@@ -13,10 +19,13 @@ exports.getAll = async () => {
+             created_at AS createdAt,
+             updated_at AS updatedAt
+         FROM members
+-        ORDER BY id DESC
+-    `);
++        ${where}
++        ORDER BY id DESC${pagination}
++    `, params);
+ 
+-    return members;
++    if (!options) return members;
++    const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM members${where}`, filters);
++    return { data: members, total: Number(total) };
+ };
+ 
+ exports.getById = async (id) => {

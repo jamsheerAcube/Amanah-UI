@@ -1,0 +1,230 @@
+diff --git a/models/dashboardModel.js b/models/dashboardModel.js
+new file mode 100644
+index 0000000..bd0bc34
+--- /dev/null
++++ b/models/dashboardModel.js
+@@ -0,0 +1,155 @@
++const db = require('../config/db');
++
++const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' });
++const yearOf = date => Number(date.slice(0, 4)) - (date.slice(5, 7) < '03' ? 1 : 0);
++const yearLabel = year => `${year}-${year + 1}`;
++const number = value => Number(value ?? 0);
++const months = new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' });
++
++const paymentJoin = 'FROM transaction_payments p INNER JOIN transactions t ON t.id = p.transaction_id';
++const balances = `FROM transactions t
++    LEFT JOIN (
++        SELECT transaction_id, SUM(amount) AS paid
++        FROM transaction_payments
++        GROUP BY transaction_id
++    ) p ON p.transaction_id = t.id`;
++const paid = 'COALESCE(p.paid, 0)';
++const remaining = `GREATEST(t.amount_due - ${paid}, 0)`;
++
++function paymentScope(year) {
++    return year === undefined
++        ? { where: '', params: [] }
++        : { where: 'WHERE p.payment_date >= ? AND p.payment_date < ?', params: [`${year}-03-01`, `${year + 1}-03-01`] };
++}
++
++function transactionScope(year) {
++    return year === undefined
++        ? { where: '', params: [] }
++        : { where: 'WHERE t.financial_year = ?', params: [yearLabel(year)] };
++}
++
++async function first(sql, params = []) {
++    const [[row]] = await db.execute(sql, params);
++    return row;
++}
++
++async function collectionTotals(year) {
++    const { where, params } = paymentScope(year);
++    const row = await first(`SELECT
++        SUM(CASE WHEN t.period_type = 'Monthly' THEN p.amount ELSE 0 END) AS monthlyCollection,
++        SUM(CASE WHEN t.period_type = 'Yearly' THEN p.amount ELSE 0 END) AS yearlyCollection,
++        SUM(p.amount) AS totalCollection
++        ${paymentJoin} ${where}`, params);
++
++    return {
++        monthlyCollection: number(row.monthlyCollection),
++        yearlyCollection: number(row.yearlyCollection),
++        totalCollection: number(row.totalCollection)
++    };
++}
++
++async function outstanding(year) {
++    const { where, params } = transactionScope(year);
++    const row = await first(`SELECT COUNT(*) AS totalTransactions, SUM(${remaining}) AS outstandingBalance
++        ${balances} ${where}`, params);
++    return { totalTransactions: number(row.totalTransactions), outstandingBalance: number(row.outstandingBalance) };
++}
++
++exports.summary = async year => {
++    const [members, collections, transactionTotals] = await Promise.all([
++        first('SELECT COUNT(*) AS totalMembers, SUM(is_active = 1) AS activeMembers FROM members'),
++        collectionTotals(year),
++        outstanding(year)
++    ]);
++    return {
++        totalMembers: number(members.totalMembers),
++        activeMembers: number(members.activeMembers),
++        totalCollection: collections.totalCollection,
++        pendingAmount: transactionTotals.outstandingBalance,
++        totalTransactions: transactionTotals.totalTransactions
++    };
++};
++
++exports.feeOverview = async year => {
++    const [collections, transactionTotals] = await Promise.all([collectionTotals(year), outstanding(year)]);
++    return { ...collections, outstandingBalance: transactionTotals.outstandingBalance };
++};
++
++exports.collections = async requestedYear => {
++    const current = yearOf(calendar.format(new Date()));
++    const year = requestedYear ?? current;
++    const { where, params } = paymentScope(year);
++    const [[rows], earliest] = await Promise.all([
++        db.execute(`SELECT DATE_FORMAT(p.payment_date, '%Y-%m') AS monthKey,
++            SUM(CASE WHEN t.period_type = 'Monthly' THEN p.amount ELSE 0 END) AS monthly,
++            SUM(CASE WHEN t.period_type = 'Yearly' THEN p.amount ELSE 0 END) AS yearly
++            ${paymentJoin} ${where}
++            GROUP BY monthKey ORDER BY monthKey`, params),
++        first("SELECT DATE_FORMAT(MIN(payment_date), '%Y-%m-%d') AS firstPayment FROM transaction_payments")
++    ]);
++    const firstYear = earliest.firstPayment ? Math.min(current, yearOf(earliest.firstPayment), year) : Math.min(current, year);
++    const data = new Map(rows.map(row => [row.monthKey, row]));
++    return {
++        financialYear: yearLabel(year),
++        financialYears: Array.from({ length: current - firstYear + 1 }, (_, index) => yearLabel(current - index)),
++        months: Array.from({ length: 12 }, (_, index) => {
++            const date = new Date(Date.UTC(year, index + 2, 1));
++            const row = data.get(date.toISOString().slice(0, 7));
++            return { month: months.format(date), monthly: number(row?.monthly), yearly: number(row?.yearly) };
++        })
++    };
++};
++
++exports.transactions = async year => {
++    const { where, params } = transactionScope(year);
++    const today = calendar.format(new Date());
++    // Partial balances remain Partial even after the fee period ends.
++    const dueDate = `CASE WHEN t.period_type = 'Monthly'
++        THEN LAST_DAY(CONCAT(t.period_key, '-01'))
++        WHEN t.period_type = 'Yearly'
++        THEN LAST_DAY(CONCAT(SUBSTRING_INDEX(t.financial_year, '-', -1), '-02-01')) END`;
++    const overdue = `(t.status = 'Overdue' OR COALESCE((${dueDate}) < ?, 0))`;
++    const row = await first(`SELECT
++        SUM(${remaining} = 0) AS paid,
++        SUM(${remaining} > 0 AND ${paid} > 0) AS partial,
++        SUM(${remaining} > 0 AND ${paid} = 0 AND NOT ${overdue}) AS pending,
++        SUM(${remaining} > 0 AND ${paid} = 0 AND ${overdue}) AS overdue
++        ${balances} ${where}`, [today, today, ...params]);
++    return { paid: number(row.paid), partial: number(row.partial), pending: number(row.pending), overdue: number(row.overdue) };
++};
++
++exports.paymentMethods = async year => {
++    const { where, params } = paymentScope(year);
++    const row = await first(`SELECT
++        SUM(CASE WHEN p.payment_method = 'Cash' THEN p.amount ELSE 0 END) AS cash,
++        SUM(CASE WHEN p.payment_method = 'UPI' THEN p.amount ELSE 0 END) AS upi,
++        SUM(CASE WHEN p.payment_method = 'Bank Transfer' THEN p.amount ELSE 0 END) AS bankTransfer
++        ${paymentJoin} ${where}`, params);
++    return { cash: number(row.cash), upi: number(row.upi), bankTransfer: number(row.bankTransfer) };
++};
++
++exports.recentPayments = async year => {
++    const { where, params } = paymentScope(year);
++    const [rows] = await db.execute(`SELECT p.id, m.name AS memberName, m.member_id AS memberId, ft.name AS feeType,
++        DATE_FORMAT(p.payment_date, '%Y-%m-%d') AS paymentDate, p.amount, p.payment_method AS paymentMethod
++        ${paymentJoin}
++        JOIN members m ON m.id = t.member_id
++        LEFT JOIN fee_types ft ON ft.id = t.fee_type_id
++        ${where}
++        ORDER BY p.payment_date DESC, p.id DESC LIMIT 10`, params);
++    // A stored payment is recorded. Transaction status is a separate concept.
++    return rows.map(row => ({ ...row, amount: number(row.amount), paymentStatus: 'Recorded' }));
++};
++
++exports.pendingTransactions = async year => {
++    const { where, params } = transactionScope(year);
++    const [rows] = await db.execute(`SELECT t.id, m.name AS memberName, m.member_id AS memberId, ft.name AS feeType,
++        t.amount_due AS totalFee, ${paid} AS paidAmount, ${remaining} AS remainingBalance
++        ${balances}
++        JOIN members m ON m.id = t.member_id
++        LEFT JOIN fee_types ft ON ft.id = t.fee_type_id
++        ${where}
++        HAVING remainingBalance > 0
++        ORDER BY t.period_key, t.id LIMIT 10`, params);
++    return rows.map(row => ({ ...row, totalFee: number(row.totalFee), paidAmount: number(row.paidAmount), remainingBalance: number(row.remainingBalance) }));
++};
+diff --git a/controllers/dashboardController.js b/controllers/dashboardController.js
+new file mode 100644
+index 0000000..28848da
+--- /dev/null
++++ b/controllers/dashboardController.js
+@@ -0,0 +1,31 @@
++const dashboard = require('../models/dashboardModel');
++
++function endpoint(load) {
++    return async (req, res) => {
++        const { financialYear } = req.query;
++        let year;
++        if (financialYear !== undefined) {
++            const match = typeof financialYear === 'string' && /^(\d{4})-(\d{4})$/.exec(financialYear);
++            const current = Number(new Intl.DateTimeFormat('en-IN', { year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date()));
++            if (!match || Number(match[1]) < 1900 || Number(match[1]) > current || Number(match[2]) !== Number(match[1]) + 1) {
++                return res.status(400).json({ success: false, message: 'Invalid financial year. Use YYYY-YYYY.' });
++            }
++            year = Number(match[1]);
++        }
++
++        try {
++            return res.json({ success: true, data: await load(year) });
++        } catch (error) {
++            console.error('Dashboard query failed:', error.code ?? error.name);
++            return res.status(500).json({ success: false, message: 'Could not load dashboard data.' });
++        }
++    };
++}
++
++exports.summary = endpoint(dashboard.summary);
++exports.feeOverview = endpoint(dashboard.feeOverview);
++exports.collections = endpoint(dashboard.collections);
++exports.transactions = endpoint(dashboard.transactions);
++exports.paymentMethods = endpoint(dashboard.paymentMethods);
++exports.recentPayments = endpoint(dashboard.recentPayments);
++exports.pendingTransactions = endpoint(dashboard.pendingTransactions);
+diff --git a/routes/dashboardRoutes.js b/routes/dashboardRoutes.js
+new file mode 100644
+index 0000000..cb60132
+--- /dev/null
++++ b/routes/dashboardRoutes.js
+@@ -0,0 +1,13 @@
++const express = require('express');
++const dashboard = require('../controllers/dashboardController');
++
++const router = express.Router();
++router.get('/summary', dashboard.summary);
++router.get('/fee-overview', dashboard.feeOverview);
++router.get('/collections', dashboard.collections);
++router.get('/transactions', dashboard.transactions);
++router.get('/payment-methods', dashboard.paymentMethods);
++router.get('/recent-payments', dashboard.recentPayments);
++router.get('/pending-transactions', dashboard.pendingTransactions);
++
++module.exports = router;
+diff --git a/server.js b/server.js
+index b0f2a7b..89f5249 100644
+--- a/server.js
++++ b/server.js
+@@ -29,6 +29,8 @@ const authenticateToken = require('./middleware/authMiddleware');
+ // Protect all remaining API endpoints
+ app.use('/api', authenticateToken);
+ 
++app.use('/api/dashboard', require('./routes/dashboardRoutes'));
++
+ // Fee Types
+ const feeTypeRoutes = require('./routes/feeTypeRoutes');
+ app.use('/api/feetypes', feeTypeRoutes);

@@ -1,0 +1,56 @@
+<section class="card min-w-0" aria-labelledby="member-payments-heading">
+    @let result = state();
+    <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 id="member-payments-heading" class="m-0 text-xl font-semibold">Payment History</h3>
+        <a pButton routerLink="/home/members" severity="secondary" [outlined]="true" aria-label="Back to Members">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i> Back
+        </a>
+    </header>
+    @if (result.status === 'ready') {
+    <section class="min-w-0" aria-label="Payment records">
+        <app-member-information class="mb-5 block" [member]="result.member" />
+        @let payments = history();
+        @if (payments.status === 'error') {
+        <div class="flex flex-wrap items-center gap-3" role="alert">
+            <span>Could not load this member's payments.</span>
+            <p-button label="Retry" size="small" [text]="true" (onClick)="loadPayments()" />
+        </div>
+        } @else {
+        <p-table [value]="payments.records" [loading]="payments.status === 'loading'" dataKey="id" [paginator]="true"
+            [rows]="10" [rowsPerPageOptions]="[10, 25, 50]" [showCurrentPageReport]="true"
+            currentPageReportTemplate="{first}-{last} of {totalRecords} payments"
+            [tableStyle]="{ 'min-width': '38rem' }">
+            <ng-template #header>
+                <tr>
+                    <th scope="col">Payment Date</th>
+                    <th scope="col">Transaction ID</th>
+                    <th scope="col" class="text-right">Paid Amount</th>
+                    <th scope="col">Payment Mode</th>
+                    <th scope="col">Reference Number</th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-payment>
+                <tr>
+                    <td class="whitespace-nowrap">{{ payment.paymentDate | date: 'dd-MM-yyyy' }}</td>
+                    <td>{{ payment.transactionId }}</td>
+                    <td class="text-right whitespace-nowrap tabular-nums">{{ payment.amount | currency: 'INR' }}</td>
+                    <td>{{ payment.paymentMethod }}</td>
+                    <td>{{ payment.referenceNumber || '-' }}</td>
+                </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+                @if (payments.status === 'ready') {
+                <tr>
+                    <td colspan="5" class="py-5 text-center text-muted-color">No payments recorded for this member.</td>
+                </tr>
+                }
+            </ng-template>
+        </p-table>
+        }
+    </section>
+    } @else if (result.status === 'error') {
+    <p class="m-0 text-muted-color" role="alert">Could not load member information.</p>
+    } @else {
+    <p class="m-0 text-muted-color" role="status">Loading member information.</p>
+    }
+</section>

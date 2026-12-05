@@ -1,0 +1,140 @@
+.events-page.card {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    padding: clamp(0.875rem, 2.5vw, 2rem);
+}
+
+.events-heading, .events-toolbar, .events-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.events-heading h1, .events-toolbar h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 650;
+}
+
+.events-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+}
+
+.events-summary > button {
+    padding: 0.75rem;
+    border: 1px solid var(--surface-border);
+    border-radius: 0.75rem;
+    background: var(--surface-card);
+    box-shadow: 0 2px 6px #0000000a;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.125rem 0.75rem;
+    text-align: start;
+}
+
+.events-summary > button:is(:hover, :focus-visible) {
+    background: var(--surface-hover);
+}
+
+.events-summary i {
+    grid-row: span 2;
+    padding: 0.625rem;
+    border-radius: 0.5rem;
+    background: var(--category-color);
+    color: #fff;
+}
+
+.events-summary span {
+    color: var(--text-color-secondary);
+    font-size: 0.85rem;
+}
+
+.events-summary strong {
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.events-calendar-scroll {
+    overflow-x: auto;
+    margin-top: 0.875rem;
+}
+
+full-calendar {
+    display: block;
+    --fc-classic-border: var(--surface-border);
+    --fc-classic-strong-border: var(--surface-border);
+    --fc-classic-background: var(--surface-card);
+    --fc-classic-muted: var(--surface-ground);
+    --fc-classic-foreground: var(--text-color);
+    --fc-classic-muted-foreground: var(--text-color-secondary, var(--text-color));
+    --fc-classic-faint-foreground: var(--text-color-secondary, var(--text-color));
+    --fc-classic-primary: var(--primary-color);
+    --fc-classic-today: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    --fc-classic-now: var(--primary-color);
+}
+
+.events-week full-calendar { min-width: 36rem; }
+
+:host ::ng-deep .events-entry {
+    cursor: pointer;
+}
+
+:host ::ng-deep .events-entry:hover {
+    filter: brightness(1.12);
+}
+
+:host ::ng-deep .events-cancelled {
+    text-decoration: line-through;
+}
+
+.events-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+}
+
+.events-legend span {
+    display: inline-block;
+    width: 0.66rem;
+    height: 0.66rem;
+    margin-inline-end: 0.3rem;
+    border-radius: 50%;
+}
+
+.events-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.75rem;
+}
+
+.events-wide { grid-column: 1 / -1; }
+
+.events-form label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+}
+
+.events-form :is(input, textarea) {
+    width: 100%;
+    min-width: 0;
+}
+
+.events-actions { justify-content: flex-end; }
+
+@media (max-width: 640px) {
+    .events-toolbar h2 { order: -1; width: 100%; }
+}

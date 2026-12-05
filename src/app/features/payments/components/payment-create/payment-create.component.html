@@ -1,0 +1,168 @@
+<section class="card min-w-0" aria-labelledby="payment-create-heading">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h3 id="payment-create-heading" class="m-0 text-lg font-semibold">Create Payment</h3>
+        <a pButton routerLink="/home/payments" severity="secondary" [outlined]="true">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i> Back
+        </a>
+    </div>
+
+    <div class="mb-4 max-w-xl">
+        <label class="mb-1 block font-medium" for="payment-member">Member</label>
+        <div class="flex items-center gap-2">
+            <p-autocomplete class="min-w-0 flex-1" inputId="payment-member" [formControl]="member"
+                [suggestions]="memberOptions()" optionLabel="label" [dropdown]="true" [forceSelection]="true"
+                [minQueryLength]="0" placeholder="Search by name or member ID"
+                (completeMethod)="searchMembers($event.query)" fluid>
+                <ng-template #item let-person>
+                    <div class="min-w-0">
+                        <div class="font-medium wrap-anywhere">{{ person.label }}</div>
+                        @if (person.address) {
+                        <div class="text-sm text-muted-color whitespace-normal wrap-anywhere">{{ person.address }}</div>
+                        }
+                    </div>
+                </ng-template>
+            </p-autocomplete>
+            <p-button class="shrink-0" type="button" label="Clear" icon="pi pi-times" severity="secondary"
+                [outlined]="true" [disabled]="saving() || generating()" (onClick)="member.reset()" />
+        </div>
+    </div>
+
+    @let state = ledger();
+    @if (state.member; as person) {
+    <app-member-information class="mb-5 block" [member]="person" [active]="!!person.isActive" />
+    }
+
+    @if (state.member) {
+    <section class="details-panel" aria-labelledby="create-payment-transactions">
+        <header class="details-panel-title flex-wrap justify-between">
+            <h6 id="create-payment-transactions" class="m-0 flex items-center gap-2 text-base font-semibold" style="margin-bottom: 0;">
+                <i class="pi pi-list" aria-hidden="true"></i> Transactions
+            </h6>
+            @if (state.status === 'ready') {
+                <div class="ml-auto flex flex-wrap items-center gap-2">
+                    <label class="text-sm font-normal" for="payment-year">Financial Year</label>
+                    <p-select inputId="payment-year" [options]="state.years" optionLabel="label" optionValue="year"
+                        [ngModel]="state.data.year" [disabled]="saving() || generating()"
+                        (onChange)="changeYear($event.value)" />
+                </div>
+            }
+        </header>
+        @if (state.status === 'loading') {
+        <p role="status" class="text-muted-color">Loading transactions…</p>
+        } @else if (state.status === 'error') {
+        <div class="flex items-center gap-3" role="alert">
+            <span>Could not load transactions.</span>
+            <p-button label="Retry" size="small" [text]="true" (onClick)="retryTransactions()" />
+        </div>
+        } @else if (state.status === 'ready') {
+        @if (state.monthly.length) {
+        <ng-container [ngTemplateOutlet]="feeTable"
+            [ngTemplateOutletContext]="{ title: 'Monthly Fees', rows: state.monthly, icon: 'pi pi-calendar' }" />
+        }
+        @if (state.yearly.length) {
+        <ng-container [ngTemplateOutlet]="feeTable"
+            [ngTemplateOutletContext]="{ title: 'Yearly Fees', rows: state.yearly, icon: 'pi pi-calendar-clock' }" />
+        }
+        @if (!state.monthly.length && !state.yearly.length) {
+        <div class="flex flex-col items-center gap-3 py-3">
+            <p class="m-0 text-center text-muted-color">No transactions for this financial year.</p>
+            @if (!state.data.transactions.length && state.data.year === state.data.years[0]) {
+            <p-button label="Generate Transactions" icon="pi pi-plus" [loading]="generating()"
+                [disabled]="generating() || saving()" (onClick)="generateTransactions()" />
+            }
+        </div>
+        }
+        }
+    </section>
+    }
+</section>
+
+@if (selected(); as fee) {
+<p-dialog [header]="'Record Payment · #' + fee.id" [visible]="paymentVisible()"
+    (visibleChange)="!$event && closePayment()" (onHide)="selected.set(null)" [modal]="true" [draggable]="false"
+    [resizable]="false" [closable]="!saving()" [closeOnEscape]="!saving()"
+    [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
+    <p class="mt-1 mb-3 text-muted-color">{{ fee.feeTypeName }} · {{ fee.periodStart | date: 'MMM yyyy' }} – {{
+        fee.periodEnd | date: 'MMM yyyy' }}</p>
+    <form class="grid gap-4" [formGroup]="form" (ngSubmit)="save()">
+        <div>
+            <label class="mb-1 block font-medium" for="payment-amount">Amount *</label>
+            <p-inputnumber inputId="payment-amount" formControlName="amount" mode="currency" currency="INR"
+                locale="en-IN" [minFractionDigits]="2" [maxFractionDigits]="2" fluid />
+            @let outstanding = fee.outstanding;
+            @if (outstanding !== undefined) {
+            <small class="text-muted-color">Outstanding {{ outstanding | currency: 'INR' }}</small>
+            }
+            @if (form.controls.amount.touched && (form.controls.amount.invalid ||
+            (outstanding !== undefined && (form.controls.amount.value ?? 0) > outstanding))) {
+            <small class="block form-validation">Enter a positive amount within the outstanding balance.</small>
+            }
+        </div>
+        <div>
+            <label class="mb-1 block font-medium" for="payment-date">Payment Date *</label>
+            <p-datepicker appendTo="body" inputId="payment-date" formControlName="paymentDate" dateFormat="dd M yy"
+                [maxDate]="maxDate" [showIcon]="true" [readonlyInput]="true" fluid />
+            @if (form.controls.paymentDate.touched && form.controls.paymentDate.invalid) {
+            <small class="form-validation">Select a payment date.</small>
+            }
+        </div>
+        <div>
+            <label class="mb-1 block font-medium" for="payment-method">Payment Method *</label>
+            <p-select appendTo="body" inputId="payment-method" formControlName="paymentMethod" [options]="methods"
+                fluid />
+        </div>
+        <div>
+            <label class="mb-1 block font-medium" for="payment-reference">Reference Number</label>
+            <input pInputText id="payment-reference" formControlName="referenceNumber" maxlength="100" class="w-full" />
+        </div>
+        <div class="flex flex-wrap justify-end gap-2">
+            <p-button type="submit" label="Save Payment" icon="pi pi-check" [loading]="saving()"
+                [disabled]="saving()" />
+            <p-button type="button" label="Cancel" severity="secondary" [outlined]="true" [disabled]="saving()"
+                (onClick)="closePayment()" />
+        </div>
+    </form>
+</p-dialog>
+}
+
+<ng-template #feeTable let-title="title" let-rows="rows" let-icon="icon">
+    <section class="mt-4 min-w-0" [attr.aria-label]="title">
+        <h5 class="mt-0 mb-2 flex items-center gap-3 rounded-border bg-surface-50 px-3 py-2 text-base font-semibold dark:bg-surface-800">
+            <span class="grid size-8 shrink-0 place-items-center rounded-border bg-primary/10 text-primary" aria-hidden="true">
+                <i [class]="icon"></i>
+            </span>
+            {{ title }}
+        </h5>
+        <p-table class="block min-w-0 overflow-x-auto" [value]="rows" dataKey="id"
+            [tableStyle]="{ 'min-width': '40rem' }">
+            <ng-template #header>
+                <tr>
+                    <th scope="col">Period</th>
+                    <th scope="col" class="text-right">Amount Due</th>
+                    <th scope="col" class="text-right">Paid</th>
+                    <th scope="col" class="text-right">Outstanding</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-fee>
+                <tr>
+                    <td class="whitespace-nowrap">
+                        {{ fee.periodStart | date: 'MMM yyyy' }}
+                        @if (fee.frequency === 'Yearly') { – {{ fee.periodEnd | date: 'MMM yyyy' }} }
+                    </td>
+                    <td class="text-right whitespace-nowrap tabular-nums">{{ fee.expected | currency: 'INR' }}</td>
+                    <td class="text-right whitespace-nowrap tabular-nums">{{ fee.paid | currency: 'INR' }}</td>
+                    <td class="text-right whitespace-nowrap tabular-nums">{{ fee.outstanding | currency: 'INR' }}</td>
+                    <td><p-tag [value]="fee.status" [severity]="statusSeverity(fee)" /></td>
+                    <td>
+                        @if (fee.outstanding > 0) {
+                        <p-button label="Record Payment" [outlined]="true" [disabled]="saving()"
+                            [ariaLabel]="'Record payment for transaction ' + fee.id" (onClick)="openPayment(fee)" />
+                        } @else { — }
+                    </td>
+                </tr>
+            </ng-template>
+        </p-table>
+    </section>
+</ng-template>

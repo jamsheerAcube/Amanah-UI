@@ -1,0 +1,154 @@
+@if (mode() === 'view') {
+    <ng-container *ngTemplateOutlet="memberForm" />
+} @else {
+    <p-confirmdialog [style]="{ minWidth: 'min(24rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)' }" />
+    <section class="card" aria-labelledby="member-form-heading">
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h3 id="member-form-heading" class="m-0 text-lg font-semibold">{{ editing ? 'Edit Member' : 'Add Member' }}</h3>
+            <a pButton routerLink="/home/members" severity="secondary" [outlined]="true">
+                <i class="pi pi-arrow-left" aria-hidden="true"></i>
+                <span>Back</span>
+            </a>
+        </div>
+        @if (memberLoading()) {
+            <p role="status" class="m-0 text-sm text-muted-color">Loading member details.</p>
+        } @else if (memberLoadFailed()) {
+            <div class="flex flex-wrap items-center gap-3">
+                <p role="alert" class="m-0 text-sm form-validation">Failed to load member details.</p>
+                <p-button label="Retry" size="small" severity="secondary" [outlined]="true" (onClick)="retryMember.next()" />
+            </div>
+        } @else {
+            <ng-container *ngTemplateOutlet="memberForm" />
+        }
+    </section>
+}
+
+<ng-template #memberForm>
+    <form id="member-form" class="master-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="member-info">
+            <div class="member-fields">
+                @if (displayedMember(); as member) {
+                    <div class="form-field field-wide">
+                        <label for="member-id" class="form-label">Member ID</label>
+                        <input pInputText id="member-id" [value]="member.member_id" disabled />
+                    </div>
+                }
+                <div class="form-field">
+                    <label for="member-name" class="form-label">Member Name <span class="form-required" aria-hidden="true">*</span></label>
+                    <input pInputText id="member-name" formControlName="name" required [invalid]="form.controls.name.touched && form.controls.name.invalid" />
+                    @if (form.controls.name.touched && form.controls.name.invalid) {
+                        <small class="form-validation" role="alert">Enter the member name.</small>
+                    }
+                </div>
+                <div class="form-field">
+                    <label for="member-phone" class="form-label">Phone <span class="form-required" aria-hidden="true">*</span></label>
+                    <input pInputText id="member-phone" type="tel" formControlName="phone" required [invalid]="form.controls.phone.touched && form.controls.phone.invalid" />
+                    @if (form.controls.phone.touched && form.controls.phone.invalid) {
+                        <small class="form-validation" role="alert">Enter the phone number.</small>
+                    }
+                </div>
+                <div class="form-field field-wide">
+                    <label for="member-address" class="form-label">Address</label>
+                    <textarea pTextarea id="member-address" formControlName="address" rows="2"></textarea>
+                </div>
+                <div class="form-field">
+                    <label for="member-status" class="form-label">Status</label>
+                    <div class="form-switch">
+                        <p-toggleswitch inputId="member-status" formControlName="is_active" [trueValue]="1" [falseValue]="0" />
+                        <span>{{ form.controls.is_active.value ? 'Active' : 'Inactive' }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="member-photo">
+                <div class="profile-preview">
+                    @if (preview(); as source) {
+                        <img [src]="source" alt="Member profile photo" (error)="preview.set(null)" />
+                    } @else {
+                        <i class="pi pi-user" aria-hidden="true"></i>
+                    }
+                </div>
+                <div class="flex min-w-0 flex-col items-center gap-2 text-center">
+                    @if (imageName()) {
+                        <span class="text-sm wrap-anywhere">{{ imageName() }}</span>
+                    }
+                    @if (mode() !== 'view') {
+                        <input #imageInput type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden (change)="selectImage(imageInput)" />
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <p-button [label]="preview() || imageName() ? 'Replace photo' : 'Upload photo'" icon="pi pi-upload" size="small" severity="secondary" [outlined]="true" [disabled]="saving()" (onClick)="imageInput.click()" />
+                            @if (preview() || imageName() || imageError()) {
+                                <p-button label="Remove photo" size="small" [text]="true" severity="danger" [disabled]="saving()" (onClick)="removeImage()" />
+                            }
+                        </div>
+                        <small class="text-muted-color">JPG, JPEG or PNG, up to 2 MB</small>
+                        @if (imageError()) {
+                            <small class="form-validation" role="alert">{{ imageError() }}</small>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <section aria-labelledby="member-fees-heading" class="mt-6 border-t border-surface pt-4">
+            <h4 id="member-fees-heading" class="m-0 mb-3 text-sm font-semibold">Fee Assignment</h4>
+            @if (mode() === 'view') {
+                <div class="fee-cards">
+                    @for (fee of displayedMember()?.feeAssignments ?? []; track fee.feeTypeId) {
+                        <article class="fee-card">
+                            <h5 class="form-label">{{ fee.feeTypeName }}</h5>
+                            <p class="m-0 font-semibold">{{ fee.amount | currency: 'INR' }}</p>
+                        </article>
+                    } @empty {
+                        <p class="m-0 text-sm text-muted-color">No fees assigned.</p>
+                    }
+                </div>
+            } @else {
+                @if (loadingFees()) {
+                    <p class="mb-3 text-sm text-muted-color" role="status"><i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>Loading fee types.</p>
+                } @else if (feeLoadFailed()) {
+                    <div class="mb-3 flex flex-wrap items-center gap-3">
+                        <span class="form-validation" role="alert">Failed to load fee types.</span>
+                        <p-button label="Retry" size="small" [text]="true" [disabled]="saving()" (onClick)="loadFeeTypes()" />
+                    </div>
+                } @else if (!feeCards().length) {
+                    <p class="text-sm text-muted-color">No fee types are available.</p>
+                }
+                @if (feeCards().length) {
+                    <div class="fee-cards">
+                        @for (fee of feeCards(); track fee.feeTypeId; let i = $index) {
+                            @let row = assignmentFor(fee.feeTypeId);
+                            <article class="fee-card" [class.fee-card-selected]="!!row">
+                                <div class="fee-card-choice">
+                                    <p-checkbox [inputId]="'member-fee-' + i" [binary]="true" [ngModel]="!!row" [ngModelOptions]="{ standalone: true }" [disabled]="saving() || (!fee.available && !row)" (ngModelChange)="toggleFee(fee.feeTypeId, $event)" />
+                                    <label class="form-label wrap-anywhere" [for]="'member-fee-' + i">{{ fee.feeTypeName }}</label>
+                                </div>
+                                @if (!fee.available) {
+                                    <small class="text-muted-color">Unavailable for new assignments</small>
+                                }
+                                @if (row) {
+                                    <div class="form-field">
+                                        <label [for]="'member-fee-amount-' + i" class="form-label"> Fee Amount (₹) <span class="form-required" aria-hidden="true">*</span> </label>
+                                        <input pInputText [id]="'member-fee-amount-' + i" inputmode="decimal" [formControl]="row.controls.amount" [invalid]="row.controls.amount.touched && row.controls.amount.invalid" />
+                                        @if (row.controls.amount.touched && row.controls.amount.invalid) {
+                                            <small class="form-validation" role="alert">Enter a fee amount greater than zero.</small>
+                                        }
+                                    </div>
+                                }
+                            </article>
+                        }
+                    </div>
+                }
+            }
+        </section>
+        <div class="mt-6 form-actions">
+            <p-button [label]="mode() === 'view' ? 'Close' : 'Cancel'" severity="secondary" [outlined]="true" [disabled]="saving()" (onClick)="close()" />
+            @if (mode() !== 'view') {
+                <button pButton form="member-form" type="submit" [disabled]="saving()">
+                    @if (saving()) {
+                        <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+                    }
+                    {{ editing ? 'Update' : 'Save' }}
+                </button>
+            }
+        </div>
+    </form>
+</ng-template>

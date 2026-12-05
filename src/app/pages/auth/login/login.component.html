@@ -1,0 +1,70 @@
+<main class="amanah-auth-page">
+    <section class="amanah-auth-card" aria-labelledby="login-heading">
+        <div class="mb-6 text-center">
+            <span class="text-primary font-semibold">Amanah</span>
+            <h1 id="login-heading" class="m-0 mt-2 text-2xl font-semibold">Sign in</h1>
+        </div>
+
+        @let username = form.controls.username;
+        @let password = form.controls.password;
+        @let usernameInvalid = username.touched && username.invalid;
+        @let passwordInvalid = password.touched && password.invalid;
+
+        <form class="grid gap-4" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="loading()" novalidate>
+
+            <div class="form-field">
+                <label class="form-label" for="login-username">Username</label>
+
+                <p-iconfield>
+                    <p-inputicon styleClass="pi pi-user" aria-hidden="true" />
+                    <input pInputText type="text" id="login-username" formControlName="username" autocomplete="username"
+                        class="w-full" required [invalid]="usernameInvalid"
+                        [attr.aria-invalid]="usernameInvalid"
+                        [attr.aria-describedby]="usernameInvalid ? 'login-username-error' : null" />
+                </p-iconfield>
+
+                @if (usernameInvalid) {
+                    <small id="login-username-error" class="form-validation" role="alert">
+                        Enter your username.
+                    </small>
+                }
+            </div>
+
+            <div class="form-field">
+                <label class="form-label" for="login-password">Password</label>
+
+                <p-iconfield class="password-field">
+                    <p-inputicon styleClass="pi pi-lock" aria-hidden="true" />
+                    <input pInputText id="login-password" formControlName="password" autocomplete="current-password"
+                        class="w-full login-password-input" required [type]="showPassword() ? 'text' : 'password'"
+                        [invalid]="passwordInvalid" [attr.aria-invalid]="passwordInvalid"
+                        [attr.aria-describedby]="passwordInvalid ? 'login-password-error' : null" />
+
+                    <button type="button" class="password-toggle text-muted-color enabled:hover:bg-surface-hover" aria-controls="login-password" [disabled]="loading()"
+                        [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                        (click)="showPassword.set(!showPassword())">
+                        <i class="pi" [class.pi-eye]="!showPassword()" [class.pi-eye-slash]="showPassword()"
+                            aria-hidden="true">
+                        </i>
+                    </button>
+                </p-iconfield>
+
+                @if (passwordInvalid) {
+                    <small id="login-password-error" class="form-validation" role="alert">
+                        Enter your password.
+                    </small>
+                }
+            </div>
+
+            <button pButton type="submit" class="w-full" [disabled]="loading()" [loading]="loading()"
+                [label]="loading() ? 'Signing in...' : 'Sign in'">
+            </button>
+        </form>
+
+        <div class="mt-5 text-center">
+            <a routerLink="/forgot-password" class="font-medium text-primary hover:underline">
+                Forgot Password?
+            </a>
+        </div>
+    </section>
+</main>

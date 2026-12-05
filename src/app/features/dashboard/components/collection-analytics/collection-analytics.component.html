@@ -1,0 +1,44 @@
+@let result = section.state();
+<app-dashboard-panel title="Collection Analytics" [status]="result.status" (retry)="section.retry()">
+    @if (years().length) {
+        <div dashboard-controls class="ms-auto flex flex-wrap items-center justify-end gap-2">
+            <label for="dashboard-year" class="text-sm text-muted-color">Financial Year</label>
+            <p-select inputId="dashboard-year" [options]="years()" [ngModel]="year() ?? years()[0]"
+                (ngModelChange)="year.set($event)" />
+        </div>
+    }
+    @if (result.status === 'ready') {
+        @if (hasCollections()) {
+            <p-chart type="bar" [data]="chartData()" [options]="chartOptions()" height="18rem" ariaLabel="Monthly and yearly fee collections by month" />
+            <details class="mt-3 text-sm">
+                <summary class="cursor-pointer">View monthly breakdown</summary>
+                <div class="mt-2 overflow-x-auto">
+                    <table class="w-full min-w-[26rem] tabular-nums" aria-label="Monthly collection breakdown">
+                        <thead>
+                            <tr class="border-b border-surface text-muted-color">
+                                <th scope="col" class="p-2 text-start">Month</th>
+                                <th scope="col" class="p-2 text-end">Monthly Fees</th>
+                                <th scope="col" class="p-2 text-end">Yearly Fees</th>
+                                <th scope="col" class="p-2 text-end">Total</th>
+                                <th scope="col" class="p-2 text-end">Payments</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (month of result.data.collections; track month.monthNumber) {
+                                <tr class="border-b border-surface last:border-0">
+                                    <th scope="row" class="p-2 text-start font-medium">{{ month.month }}</th>
+                                    <td class="p-2 text-end">{{ month.monthlyCollection | currency: 'INR' }}</td>
+                                    <td class="p-2 text-end">{{ month.yearlyCollection | currency: 'INR' }}</td>
+                                    <td class="p-2 text-end font-semibold">{{ month.totalCollection | currency: 'INR' }}</td>
+                                    <td class="p-2 text-end">{{ month.paymentCount | number }}</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        } @else {
+            <p class="m-0 text-muted-color">No collections recorded for this financial year.</p>
+        }
+    }
+</app-dashboard-panel>

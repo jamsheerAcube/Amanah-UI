@@ -1,0 +1,27 @@
+@let result = section.state();
+<app-dashboard-panel title="Collection Overview" [status]="result.status" (retry)="section.retry()">
+    <div dashboard-controls class="ms-auto">
+        <p-selectbutton [options]="periods" optionLabel="label" optionValue="value"
+            [ngModel]="period()" (ngModelChange)="period.set($event)" [allowEmpty]="false" ariaLabel="Collection period" />
+    </div>
+    @if (result.status === 'ready') {
+        <dl class="comparison-totals">
+            <div class="comparison-total">
+                <dt>Received Amount</dt>
+                <dd>{{ formatCurrency(result.data.receivedTotal) }}</dd>
+            </div>
+            <div class="comparison-total comparison-total-pending">
+                <dt>Pending Amount</dt>
+                <dd>{{ formatCurrency(result.data.pendingTotal) }}</dd>
+            </div>
+        </dl>
+        @if (chartData(); as data) {
+            <div class="comparison-chart">
+                <p-chart type="bar" [data]="data" [options]="chartOptions()" height="100%"
+                    ariaLabel="Received and pending fee amounts by period" />
+            </div>
+        } @else {
+            <p class="m-0 text-muted-color">No collection records for this view.</p>
+        }
+    }
+</app-dashboard-panel>

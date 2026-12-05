@@ -1,0 +1,46 @@
+<section class="card min-w-0" aria-labelledby="fee-type-form-heading">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <h3 id="fee-type-form-heading" class="m-0 text-xl font-semibold">{{ editing ? 'Edit Fee Type' : 'Add Fee Type' }}</h3>
+        <a pButton routerLink="/home/fee-types" severity="secondary" [outlined]="true">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i>
+            <span>Back</span>
+        </a>
+    </div>
+
+    @if (loading()) {
+        <p role="status" class="m-0 text-sm text-muted-color"><i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>Loading fee type…</p>
+    } @else if (loadError()) {
+        <p role="alert" class="m-0 form-validation">{{ loadError() }}</p>
+    } @else {
+        <form [formGroup]="form" (ngSubmit)="save()" class="master-form flex w-full max-w-md flex-col gap-4" novalidate>
+            <div class="form-field">
+                <label for="fee-code" class="form-label">Code <span class="form-required" aria-hidden="true">*</span></label>
+                <input pInputText id="fee-code" formControlName="code" aria-required="true" [invalid]="form.controls.code.touched && form.controls.code.invalid" />
+                @if (form.controls.code.touched && form.controls.code.invalid) {
+                    <small class="form-validation" role="alert">Enter a fee code.</small>
+                }
+            </div>
+            <div class="form-field">
+                <label for="fee-name" class="form-label">Name <span class="form-required" aria-hidden="true">*</span></label>
+                <input pInputText id="fee-name" formControlName="name" aria-required="true" [invalid]="form.controls.name.touched && form.controls.name.invalid" />
+                @if (form.controls.name.touched && form.controls.name.invalid) {
+                    <small class="form-validation" role="alert">Enter a fee name.</small>
+                }
+            </div>
+            <div class="form-field">
+                <label for="fee-active" class="form-label">Status</label>
+                <div class="form-switch">
+                    <p-toggleswitch inputId="fee-active" formControlName="active" />
+                    <span>{{ form.controls.active.value ? 'Active' : 'Inactive' }}</span>
+                </div>
+            </div>
+            @if (formError()) {
+                <p role="alert" class="m-0 form-validation">{{ formError() }}</p>
+            }
+            <div class="mt-2 form-actions">
+                <p-button label="Cancel" severity="secondary" [outlined]="true" [disabled]="saving()" routerLink="/home/fee-types" />
+                <p-button type="submit" label="Save" [loading]="saving()" [disabled]="saving()" />
+            </div>
+        </form>
+    }
+</section>

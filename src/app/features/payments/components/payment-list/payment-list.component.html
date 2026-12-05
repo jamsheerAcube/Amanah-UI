@@ -1,0 +1,51 @@
+<section class="card min-w-0" aria-labelledby="payments-heading">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:gap-4">
+        <h3 id="payments-heading" class="m-0 text-xl font-semibold">Payments</h3>
+        <a pButton routerLink="create"><i class="pi pi-plus" aria-hidden="true"></i> Create Payment</a>
+    </div>
+    @let payments = state();
+    @if (payments.status === 'error') {
+    <div class="mb-4 flex items-center gap-3" role="alert">
+        <span class="text-red-600 dark:text-red-400">Failed to load payments.</span>
+        <p-button label="Retry" size="small" [text]="true" (onClick)="load()" />
+    </div>
+    }
+    <p-table size="small" [value]="payments.records" dataKey="id" [loading]="payments.status === 'loading'"
+        [paginator]="true" [lazy]="true" [lazyLoadOnInit]="false" [first]="first()" [rows]="pageSize()"
+        [totalRecords]="total()" [rowsPerPageOptions]="[10, 25, 50]" [showCurrentPageReport]="true"
+        currentPageReportTemplate="{first}-{last} of {totalRecords} payments"
+        (onPage)="changePage($event.first, $event.rows)" [tableStyle]="{ 'min-width': '46rem' }">
+        <ng-template #header>
+            <tr>
+                <th scope="col">Member Id</th>
+                <th scope="col">Member Name</th>
+                <th scope="col">Member Address</th>
+                <th scope="col">Payment Date</th>
+                <th scope="col">Payment Method</th>
+                <th scope="col" class="text-right">Amount</th>
+                <th scope="col">Action</th>
+            </tr>
+        </ng-template>
+        <ng-template #body let-payment>
+            <tr>
+                <td class="font-medium wrap-anywhere">{{ payment.memberId }}</td>
+                <td class="font-medium wrap-anywhere">{{ payment.memberName }}</td>
+                <td class="font-medium wrap-anywhere">{{ payment.memberAddress }}</td>
+                <td class="whitespace-nowrap">{{ payment.paymentDate | date: 'dd-MM-yyyy' }}</td>
+                <td>{{ payment.paymentMethod }}</td>
+                <td class="whitespace-nowrap text-right tabular-nums">{{ payment.amount | currency: 'INR' }}</td>
+                <td>
+                    <p-button icon="pi pi-eye" [text]="true" severity="secondary" [routerLink]="[payment.id]"
+                        title="View payment details" [ariaLabel]="'View payment details for ' + payment.memberName" />
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+            @if (payments.status === 'ready') {
+            <tr>
+                <td colspan="7" class="py-10 text-center text-muted-color">No payments found.</td>
+            </tr>
+            }
+        </ng-template>
+    </p-table>
+</section>

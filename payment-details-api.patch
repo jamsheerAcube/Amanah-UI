@@ -1,0 +1,70 @@
+diff --git a/models/paymentModel.js b/models/paymentModel.js
+index 0b92b3c..44a1ad7 100644
+--- a/models/paymentModel.js
++++ b/models/paymentModel.js
+@@ -187,11 +187,11 @@ exports.getPaymentDetails = async (paymentId) => {
+         `
+         SELECT
+             p.id AS paymentId,
+-            p.receipt_number AS receiptNumber,
+-            p.payment_date AS paymentDate,
+-            p.payment_mode AS paymentMode,
++            NULL AS receiptNumber,
++            DATE_FORMAT(p.payment_date, '%Y-%m-%d') AS paymentDate,
++            p.payment_method AS paymentMode,
+             p.amount AS currentPayment,
+-            p.status AS paymentStatus,
++            'Recorded' AS paymentStatus,
+             p.reference_number AS referenceNumber,
+             p.notes,
+ 
+@@ -202,20 +202,20 @@ exports.getPaymentDetails = async (paymentId) => {
+ 
+             t.id AS transactionId,
+             t.financial_year AS financialYear,
+-            t.month,
+-            t.amount AS totalAmount,
++            t.period_type AS frequency,
++            t.period_month AS month,
++            t.amount_due AS totalAmount,
+ 
+             ft.name AS feeType,
+ 
+             COALESCE((
+                 SELECT SUM(p2.amount)
+-                FROM payments p2
++                FROM transaction_payments p2
+                 WHERE p2.transaction_id = p.transaction_id
+-                  AND p2.status = 'Completed'
+                   AND p2.id <= p.id
+             ), 0) AS totalPaid
+ 
+-        FROM payments p
++        FROM transaction_payments p
+         INNER JOIN transactions t
+             ON t.id = p.transaction_id
+         INNER JOIN members m
+@@ -239,12 +239,12 @@ exports.getPaymentDetails = async (paymentId) => {
+     const currentPayment = Number(row.currentPayment);
+     const totalPaid = Number(row.totalPaid);
+ 
+-    const previouslyPaid = totalPaid - currentPayment;
+-    const balanceAmount = Math.max(0, totalAmount - totalPaid);
++    const previouslyPaid = Number((totalPaid - currentPayment).toFixed(2));
++    const balanceAmount = Math.max(0, Number((totalAmount - totalPaid).toFixed(2)));
+ 
+     const outstandingBeforePayment = Math.max(
+         0,
+-        totalAmount - previouslyPaid
++        Number((totalAmount - previouslyPaid).toFixed(2))
+     );
+ 
+     const paymentType =
+@@ -266,6 +266,7 @@ exports.getPaymentDetails = async (paymentId) => {
+         transaction: {
+             transactionId: row.transactionId,
+             feeType: row.feeType,
++            frequency: row.frequency,
+             financialYear: row.financialYear,
+             month: row.month,
+             totalAmount,
