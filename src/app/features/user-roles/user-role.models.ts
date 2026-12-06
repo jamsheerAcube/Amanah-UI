@@ -24,6 +24,7 @@ export interface UserRolesPage extends RoleApiData<UserRole[]> {
 
 export interface RolePermissionNode {
     key: string;
+    code: string;
     label: string;
     path?: string | null;
     menuType: 'menu' | 'action';

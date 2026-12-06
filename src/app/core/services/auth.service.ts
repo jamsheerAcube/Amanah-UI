@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { RolePermissionNode } from '../../features/user-roles/user-role.models';
+import { PermissionService } from './permission.service';
 import { UserRoleService } from '../../features/user-roles/user-role.service';
 import { AlertMessageService } from './alert-message.service';
 
@@ -30,13 +30,11 @@ export class AuthService {
     private readonly roles = inject(UserRoleService);
     private readonly alerts = inject(AlertMessageService);
     private readonly session = signal(this.restoreSession());
-    private readonly permissions = signal<RolePermissionNode[]>([]);
+    private readonly permissions = inject(PermissionService);
     private permissionsRequest?: Observable<boolean>;
     private logoutStarted = false;
 
     readonly user = computed(() => this.session()?.user ?? null);
-    readonly permissionTree = this.permissions.asReadonly();
-    readonly actionPermissions = computed(() => permittedActions(this.permissionTree()));
 
     login(username: string, password: string): Observable<boolean> {
         return this.http.post<LoginResponse>(`${environment.apiBaseUrl}/auth/login`, { username, password }).pipe(
@@ -68,7 +66,7 @@ export class AuthService {
                 if (!response.success || !Array.isArray(response.data)) {
                     throw new Error('Invalid user permissions response.');
                 }
-                this.permissions.set(response.data);
+                this.permissions.setPermissions(response.data);
                 return true;
             }),
             catchError(error => {
@@ -127,7 +125,7 @@ export class AuthService {
 
     private resetPermissions(): void {
         this.permissionsRequest = undefined;
-        this.permissions.set([]);
+        this.permissions.setPermissions([]);
     }
 
     private restoreSession(): AuthSession | null {
@@ -148,11 +146,4 @@ export class AuthService {
             && 'id' in user && (typeof user.id === 'number' || typeof user.id === 'string')
             && 'username' in user && typeof user.username === 'string';
     }
-}
-
-function permittedActions(nodes: readonly RolePermissionNode[]): RolePermissionNode[] {
-    return nodes.flatMap(node => [
-        ...(node.menuType === 'action' && node.permitted === 1 ? [node] : []),
-        ...permittedActions(node.items ?? [])
-    ]);
 }

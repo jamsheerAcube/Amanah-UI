@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { MenuItem } from 'primeng/api';
 import { filter, map } from 'rxjs';
-import { AuthService } from '@/app/core/services/auth.service';
+import { PermissionService } from '@/app/core/services/permission.service';
 import type { RolePermissionNode } from '@/app/features/user-roles/user-role.models';
 import { normalizeMenuPath } from '@/app/features/user-roles/role-permission-path';
 
@@ -63,13 +63,13 @@ interface LayoutState {
     providedIn: 'root'
 })
 export class LayoutService {
-    private readonly auth = inject(AuthService);
+    private readonly permissions = inject(PermissionService);
     private readonly router = inject(Router);
     private readonly currentUrl = toSignal(this.router.events.pipe(
         filter(event => event instanceof NavigationEnd),
         map(event => event.urlAfterRedirects)
     ), { initialValue: this.router.url });
-    readonly sidebarMenu = computed<MenuItem>(() => ({ items: sidebarItems(this.auth.permissionTree()) }));
+    readonly sidebarMenu = computed<MenuItem>(() => ({ items: sidebarItems(this.permissions.permissionTree()) }));
 
     layoutConfig = signal<LayoutConfig>({
         preset: 'Aura',

@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
@@ -11,8 +11,11 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { EMPTY, Subject, catchError, finalize, of, switchMap, timer } from 'rxjs';
 import { AlertMessageService } from '@/app/core/services/alert-message.service';
+import { PermissionService } from '@/app/core/services/permission.service';
 import { MemberDetail, MemberListItem } from '../../models/members.model';
 import { MembersService } from '../../services/members.service';
+
+const addMemberPath = '/home/members/add';
 
 @Component({
     selector: 'app-members-list',
@@ -25,6 +28,7 @@ export class MembersListComponent {
     private readonly router = inject(Router);
     private readonly api = inject(MembersService);
     private readonly alerts = inject(AlertMessageService);
+    private readonly permissions = inject(PermissionService);
     private readonly confirmation = inject(ConfirmationService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly requests = new Subject<number>();
@@ -38,6 +42,10 @@ export class MembersListComponent {
     readonly loading = signal(false);
     readonly loadFailed = signal(false);
     readonly actionPending = signal(false);
+    readonly canAddMember = computed(() => this.permissions.hasActionPermission('MEMBERS_CREATE'));
+    readonly canEditMember = computed(() => this.permissions.hasActionPermission('MEMBERS_EDIT'));
+    readonly canViewMember = computed(() => this.permissions.hasActionPermission('MEMBERS_VIEW'));
+    readonly canDeleteMember = computed(() => this.permissions.hasActionPermission('MEMBERS_DELETE'));
 
     constructor() {
         this.requests
@@ -95,15 +103,17 @@ export class MembersListComponent {
     }
 
     addMember(): void {
-        void this.router.navigate(['/home/members', 'add']);
+        if (!this.canAddMember() || this.actionPending()) return;
+        void this.router.navigateByUrl(addMemberPath);
     }
 
     editMember(member: MemberListItem): void {
+        if (!this.canEditMember() || this.actionPending()) return;
         void this.router.navigate(['/home/members', member.id, 'edit']);
     }
 
     viewMember(member: MemberListItem): void {
-        if (this.actionPending()) return;
+        if (!this.canViewMember() || this.actionPending()) return;
         this.actionPending.set(true);
         this.api
             .getById(member.id)
@@ -118,6 +128,7 @@ export class MembersListComponent {
     }
 
     confirmDelete(member: MemberListItem): void {
+        if (!this.canDeleteMember() || this.actionPending()) return;
         this.confirmation.confirm({
             header: 'Delete Member',
             message: `Delete "${member.name}" (${member.id})?`,
@@ -126,6 +137,7 @@ export class MembersListComponent {
             acceptButtonProps: { label: 'Delete', severity: 'danger' },
             defaultFocus: 'reject',
             accept: () => {
+                if (!this.canDeleteMember() || this.actionPending()) return;
                 this.actionPending.set(true);
                 this.api
                     .delete(member.id)

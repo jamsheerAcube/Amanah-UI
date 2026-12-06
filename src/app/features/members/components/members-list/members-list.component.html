@@ -8,8 +8,10 @@
                     aria-label="Search by member ID, name, or phone number" placeholder="Search by ID, name, or phone"
                     (input)="searchMembers(searchInput.value)" />
             </div>
-            <p-button class="shrink-0" label="Add Member" icon="pi pi-plus" [disabled]="actionPending()"
-                (onClick)="addMember()" />
+            @if (canAddMember()) {
+                <p-button class="shrink-0" label="Add Member" icon="pi pi-plus" [disabled]="actionPending()"
+                    (onClick)="addMember()" />
+            }
         </div>
     </div>
 
@@ -44,18 +46,24 @@
                 <td class="whitespace-pre-line wrap-anywhere">{{ member.address || '-' }}</td>
                 <td>
                     <div class="flex items-center gap-1">
-                        <p-button icon="pi pi-eye" [ariaLabel]="'View ' + member.name" title="View" severity="secondary"
-                            [text]="true" [disabled]="actionPending()" (onClick)="viewMember(member)" />
-                        <p-button icon="pi pi-pencil" [ariaLabel]="'Edit ' + member.name" title="Edit"
-                            severity="secondary" [text]="true" [disabled]="actionPending()"
-                            (onClick)="editMember(member)" />
+                        @if (canViewMember()) {
+                            <p-button icon="pi pi-eye" [ariaLabel]="'View ' + member.name" title="View" severity="secondary"
+                                [text]="true" [disabled]="actionPending()" (onClick)="viewMember(member)" />
+                        }
+                        @if (canEditMember()) {
+                            <p-button icon="pi pi-pencil" [ariaLabel]="'Edit ' + member.name" title="Edit"
+                                severity="secondary" [text]="true" [disabled]="actionPending()"
+                                (onClick)="editMember(member)" />
+                        }
                         <a pButton class="p-button-text p-button-secondary" [routerLink]="[member.id, 'transactions']"
                             [attr.aria-label]="'Transactions for ' + member.name" title="Transactions">
                             <span class="pi pi-receipt" aria-hidden="true"></span>
                         </a>
-                        <p-button icon="pi pi-trash" [ariaLabel]="'Delete ' + member.name" title="Delete"
-                            severity="danger" [text]="true" [disabled]="actionPending()"
-                            (onClick)="confirmDelete(member)" />
+                        @if (canDeleteMember()) {
+                            <p-button icon="pi pi-trash" [ariaLabel]="'Delete ' + member.name" title="Delete"
+                                severity="danger" [text]="true" [disabled]="actionPending()"
+                                (onClick)="confirmDelete(member)" />
+                        }
                     </div>
                 </td>
             </tr>
