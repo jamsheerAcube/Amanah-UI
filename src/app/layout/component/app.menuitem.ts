@@ -1,18 +1,17 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterModule } from '@angular/router';
+import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { RippleModule } from 'primeng/ripple';
 import { LayoutService } from '@/app/layout/service/layout.service';
-import { filter } from 'rxjs/operators';
 
 @Component({
     selector: '[app-menuitem]',
     imports: [CommonModule, RouterModule, RippleModule],
     template: `
-        @if (root() && isVisible()) {
+        @if (root() && item().label && isVisible()) {
             <div class="layout-menuitem-root-text">{{ item().label }}</div>
         }
-        @if ((!hasRouterLink() || hasChildren()) && isVisible()) {
+        @if (!root() && !hasRouterLink() && isVisible()) {
             <a [attr.href]="item().url" (click)="itemClick($event)" [ngClass]="item().class" [attr.target]="item().target" tabindex="0" pRipple>
                 <i [ngClass]="item().icon" class="layout-menuitem-icon"></i>
                 <span>{{ item().label }}</span>
@@ -21,7 +20,7 @@ import { filter } from 'rxjs/operators';
                 }
             </a>
         }
-        @if (hasRouterLink() && !hasChildren() && isVisible()) {
+        @if (hasRouterLink() && isVisible()) {
             <a
                 (click)="itemClick($event)"
                 [ngClass]="item().class"
@@ -41,14 +40,17 @@ import { filter } from 'rxjs/operators';
             >
                 <i [ngClass]="item().icon" class="layout-menuitem-icon"></i>
                 <span>{{ item().label }}</span>
-                @if (hasChildren()) {
-                    <i class="pi pi-fw pi-angle-down layout-submenu-toggler"></i>
-                }
             </a>
+            @if (hasChildren()) {
+                <button type="button" class="menu-branch-toggle" [attr.aria-label]="'Toggle ' + item().label"
+                    [attr.aria-expanded]="isActive()" (click)="toggleBranch()">
+                    <i class="pi pi-fw" [class.pi-angle-up]="isActive()" [class.pi-angle-down]="!isActive()" aria-hidden="true"></i>
+                </button>
+            }
         }
         @if (hasChildren() && isVisible() && (root() || isActive())) {
             <ul [animate.enter]="initialized() ? 'p-submenu-enter' : null" [animate.leave]="'p-submenu-leave'" [class.layout-root-submenulist]="root()">
-                @for (child of item().items; track child?.label) {
+                @for (child of item().items; track child.id ?? child.label) {
                     <li app-menuitem [item]="child" [parentPath]="fullPath()" [root]="false" [class]="child['badgeClass']"></li>
                 }
             </ul>
@@ -60,6 +62,28 @@ import { filter } from 'rxjs/operators';
     },
     styles: [
         `
+            :host {
+                position: relative;
+            }
+
+            :host:has(> .menu-branch-toggle) > a {
+                padding-inline-end: 2.75rem;
+            }
+
+            .menu-branch-toggle {
+                position: absolute;
+                inset-block-start: 0;
+                inset-inline-end: 0;
+                height: 2.75rem;
+                width: 2.75rem;
+                cursor: pointer;
+                color: var(--text-color);
+            }
+
+            .menu-branch-toggle:hover {
+                background: var(--surface-hover);
+            }
+
             .p-submenu-enter {
                 animation: p-animate-submenu-expand 450ms cubic-bezier(0.86, 0, 0.07, 1) forwards;
             }
@@ -95,8 +119,6 @@ import { filter } from 'rxjs/operators';
 export class AppMenuitem {
     layoutService = inject(LayoutService);
 
-    router = inject(Router);
-
     item = input<any>(null);
 
     root = input<boolean>(false);
@@ -129,46 +151,10 @@ export class AppMenuitem {
 
     initialized = signal<boolean>(false);
 
-    constructor() {
-        this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
-            if (this.item()?.routerLink) {
-                this.updateActiveStateFromRoute();
-            }
-        });
-    }
-
-    ngOnInit() {
-        if (this.item()?.routerLink) {
-            this.updateActiveStateFromRoute();
-        }
-    }
-
     ngAfterViewInit() {
         setTimeout(() => {
             this.initialized.set(true);
         });
-    }
-
-    updateActiveStateFromRoute() {
-        const item = this.item();
-        if (!item?.routerLink) return;
-
-        const isRouteActive = this.router.isActive(item.routerLink[0], {
-            paths: 'exact',
-            queryParams: 'ignored',
-            matrixParams: 'ignored',
-            fragment: 'ignored'
-        });
-
-        if (isRouteActive) {
-            const parentPath = this.parentPath();
-            if (parentPath) {
-                this.layoutService.layoutState.update((val) => ({
-                    ...val,
-                    activePath: parentPath
-                }));
-            }
-        }
     }
 
     itemClick(event: Event) {
@@ -183,19 +169,8 @@ export class AppMenuitem {
             item.command({ originalEvent: event, item: item });
         }
 
-        if (this.hasChildren()) {
-            if (this.isActive()) {
-                this.layoutService.layoutState.update((val) => ({
-                    ...val,
-                    activePath: this.parentPath()
-                }));
-            } else {
-                this.layoutService.layoutState.update((val) => ({
-                    ...val,
-                    activePath: this.fullPath(),
-                    menuHoverActive: true
-                }));
-            }
+        if (this.hasChildren() && !this.hasRouterLink()) {
+            this.toggleBranch();
         } else {
             this.layoutService.layoutState.update((val) => ({
                 ...val,
@@ -205,5 +180,13 @@ export class AppMenuitem {
                 menuHoverActive: false
             }));
         }
+    }
+
+    toggleBranch(): void {
+        this.layoutService.layoutState.update(state => ({
+            ...state,
+            activePath: this.isActive() ? this.parentPath() : this.fullPath(),
+            menuHoverActive: true
+        }));
     }
 }

@@ -72,7 +72,7 @@ export class RolePermissionDialogComponent implements OnInit {
             const displayNode: TreeNode<string> = {
                 key: node.key,
                 label: node.label,
-                data: node.data,
+                data: node.path ?? undefined,
                 icon: node.icon ?? undefined,
                 type: node.menuType,
                 styleClass: node.menuType === 'action' ? 'permission-action' : undefined,

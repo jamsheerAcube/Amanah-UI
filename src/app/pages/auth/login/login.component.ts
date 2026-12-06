@@ -46,7 +46,9 @@ export class LoginComponent {
                 this.form.enable();
             })
         ).subscribe({
-            next: () => void this.router.navigateByUrl('/home/dashboard', { replaceUrl: true }),
+            next: loaded => {
+                if (loaded) void this.router.navigateByUrl('/home/dashboard', { replaceUrl: true });
+            },
             error: (error: unknown) => {
                 const message = error instanceof HttpErrorResponse ? error.error?.message : undefined;
                 this.alerts.reportError(error, typeof message === 'string' && message.trim() ? message : 'Unable to sign in. Please try again.');

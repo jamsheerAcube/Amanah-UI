@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './app/core/guards/auth.guard';
+import { authGuard, guestGuard, permissionsGuard } from './app/core/guards/auth.guard';
 import { AppLayout } from './app/layout/component/app.layout';
 import { Notfound } from './app/pages/notfound/notfound';
 
@@ -24,7 +24,7 @@ export const appRoutes: Routes = [
     {
         path: 'home',
         component: AppLayout,
-        canActivate: [authGuard],
+        canActivate: [permissionsGuard],
         canActivateChild: [authGuard],
         children: [
             { path: '', pathMatch: 'full', redirectTo: 'dashboard' },

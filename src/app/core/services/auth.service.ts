@@ -1,8 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { RolePermissionNode } from '../../features/user-roles/user-role.models';
+import { UserRoleService } from '../../features/user-roles/user-role.service';
+import { AlertMessageService } from './alert-message.service';
 
 export interface AuthUser {
     id: number | string;
@@ -24,12 +27,18 @@ const sessionKey = 'amanah.auth';
 export class AuthService {
     private readonly http = inject(HttpClient);
     private readonly router = inject(Router);
+    private readonly roles = inject(UserRoleService);
+    private readonly alerts = inject(AlertMessageService);
     private readonly session = signal(this.restoreSession());
+    private readonly permissions = signal<RolePermissionNode[]>([]);
+    private permissionsRequest?: Observable<boolean>;
     private logoutStarted = false;
 
     readonly user = computed(() => this.session()?.user ?? null);
+    readonly permissionTree = this.permissions.asReadonly();
+    readonly actionPermissions = computed(() => permittedActions(this.permissionTree()));
 
-    login(username: string, password: string): Observable<LoginResponse> {
+    login(username: string, password: string): Observable<boolean> {
         return this.http.post<LoginResponse>(`${environment.apiBaseUrl}/auth/login`, { username, password }).pipe(
             tap((response) => {
                 const session = response && 'data' in response ? response.data : response;
@@ -41,9 +50,35 @@ export class AuthService {
                 } catch {
                     // The session is available in memory if browser storage is disabled.
                 }
+                this.resetPermissions();
                 this.session.set(session);
                 this.logoutStarted = false;
-            })
+            }),
+            switchMap(() => this.loadPermissions())
+        );
+    }
+
+    loadPermissions(): Observable<boolean> {
+        const session = this.session();
+        if (!session) return of(false);
+
+        return this.permissionsRequest ??= this.roles.getMyPermissions().pipe(
+            map(response => {
+                if (this.session() !== session) return false;
+                if (!response.success || !Array.isArray(response.data)) {
+                    throw new Error('Invalid user permissions response.');
+                }
+                this.permissions.set(response.data);
+                return true;
+            }),
+            catchError(error => {
+                if (this.session() === session) {
+                    this.alerts.reportError(error, 'Could not load your menu permissions.');
+                    this.clearSession();
+                }
+                return of(false);
+            }),
+            shareReplay(1)
         );
     }
 
@@ -70,8 +105,14 @@ export class AuthService {
     }
 
     logout(): Promise<boolean> {
+        this.clearSession();
+        return this.router.navigateByUrl('/login');
+    }
+
+    private clearSession(): void {
         this.logoutStarted = true;
         this.session.set(null);
+        this.resetPermissions();
         try {
             sessionStorage.removeItem(sessionKey);
         } catch {
@@ -82,7 +123,11 @@ export class AuthService {
         } catch {
             // Browser storage may be unavailable.
         }
-        return this.router.navigateByUrl('/login');
+    }
+
+    private resetPermissions(): void {
+        this.permissionsRequest = undefined;
+        this.permissions.set([]);
     }
 
     private restoreSession(): AuthSession | null {
@@ -103,4 +148,11 @@ export class AuthService {
             && 'id' in user && (typeof user.id === 'number' || typeof user.id === 'string')
             && 'username' in user && typeof user.username === 'string';
     }
+}
+
+function permittedActions(nodes: readonly RolePermissionNode[]): RolePermissionNode[] {
+    return nodes.flatMap(node => [
+        ...(node.menuType === 'action' && node.permitted === 1 ? [node] : []),
+        ...permittedActions(node.items ?? [])
+    ]);
 }

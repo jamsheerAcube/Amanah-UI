@@ -42,6 +42,10 @@ export class UserRoleService {
         return this.http.get<RoleApiData<RolePermissionNode[]>>(`${this.endpoint}/${roleId}/permissions`);
     }
 
+    getMyPermissions() {
+        return this.http.get<RoleApiData<RolePermissionNode[]>>(`${this.endpoint}/my-permissions`);
+    }
+
     savePermissions(roleId: number, permissionIds: number[]) {
         return this.http.put<RoleApiResult>(`${this.endpoint}/${roleId}/permissions`, { permissionIds });
     }
