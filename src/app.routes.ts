@@ -24,8 +24,8 @@ export const appRoutes: Routes = [
     {
         path: 'home',
         component: AppLayout,
-        canActivate: [permissionsGuard],
-        canActivateChild: [authGuard],
+        canActivate: [authGuard],
+        canActivateChild: [permissionsGuard],
         children: [
             { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
             { path: 'dashboard', loadChildren: () => import('./app/features/dashboard/dashboard.routes').then((module) => module.default) },

@@ -5,13 +5,7 @@ import type { MenuItem } from 'primeng/api';
 import { filter, map } from 'rxjs';
 import { AuthService } from '@/app/core/services/auth.service';
 import type { RolePermissionNode } from '@/app/features/user-roles/user-role.models';
-
-function menuRouterLink(value: string | null | undefined): string[] | undefined {
-    const path = value?.trim();
-    if (!path || !/^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(path)) return undefined;
-    const route = path.replace(/\/$/, '');
-    return [route === '/home' || route.startsWith('/home/') ? route : `/home${route}`];
-}
+import { normalizeMenuPath } from '@/app/features/user-roles/role-permission-path';
 
 function sidebarItems(nodes: readonly RolePermissionNode[], parentPath = ''): MenuItem[] {
     const items: MenuItem[] = [];
@@ -20,15 +14,15 @@ function sidebarItems(nodes: readonly RolePermissionNode[], parentPath = ''): Me
 
         const path = `${parentPath}/${encodeURIComponent(node.key)}/`;
         const children = sidebarItems(node.items ?? [], path);
-        const routerLink = node.permitted === 1 ? menuRouterLink(node.path) : undefined;
-        if (!routerLink && !children.length) continue;
+        const route = node.permitted === 1 ? normalizeMenuPath(node.path) : undefined;
+        if (!route && !children.length) continue;
 
         items.push({
             id: node.key,
             label: node.label,
             icon: node.icon ?? undefined,
             path,
-            routerLink,
+            routerLink: route ? [route] : undefined,
             items: children.length ? children : undefined
         });
     }
