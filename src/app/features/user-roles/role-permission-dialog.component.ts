@@ -31,6 +31,22 @@ function treeState(node: RolePermissionNode, assigned: ReadonlySet<string>): { a
     };
 }
 
+function permissionIdsForSave(nodes: readonly RolePermissionNode[], assigned: ReadonlySet<string>): number[] {
+    const ids = new Set<number>();
+
+    function visit(node: RolePermissionNode): boolean {
+        let include = assigned.has(node.key);
+        for (const child of node.items ?? []) {
+            if (visit(child)) include = true;
+        }
+        if (include) ids.add(Number(node.key));
+        return include;
+    }
+
+    nodes.forEach(visit);
+    return [...ids];
+}
+
 @Component({
     selector: 'app-role-permission-dialog',
     imports: [ButtonModule, DialogModule, InputTextModule, TreeModule],
@@ -162,7 +178,8 @@ export class RolePermissionDialogComponent implements OnInit {
     save(): void {
         if (this.loadFailed() || this.loading() || this.saving() || !this.hasPermissions()) return;
         this.saving.set(true);
-        this.service.savePermissions(this.role().id, this.permissionIds()).pipe(
+        const permissionIds = permissionIdsForSave(this.permissions(), this.assigned());
+        this.service.savePermissions(this.role().id, permissionIds).pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.saving.set(false))
         ).subscribe({
