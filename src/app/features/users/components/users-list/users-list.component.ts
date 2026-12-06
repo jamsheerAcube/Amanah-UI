@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
+import { TableModule, type TablePageEvent } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { finalize } from 'rxjs';
 import { AlertMessageService } from '@/app/core/services/alert-message.service';
@@ -29,6 +29,9 @@ export class UsersListComponent {
     readonly loading = signal(false);
     readonly loadFailed = signal(false);
     readonly deleting = signal(false);
+    readonly first = signal(0);
+    readonly pageSize = signal(10);
+    readonly total = signal(0);
 
     constructor() {
         this.load();
@@ -38,16 +41,27 @@ export class UsersListComponent {
         if (this.loading()) return;
         this.loading.set(true);
         this.loadFailed.set(false);
-        this.api.getAll().pipe(
+        const page = Math.floor(this.first() / this.pageSize()) + 1;
+        this.api.getPage(page, this.pageSize()).pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.loading.set(false))
         ).subscribe({
-            next: (response) => this.users.set(response.data),
+            next: ({ data, pagination }) => {
+                this.users.set(data);
+                this.total.set(pagination.total);
+            },
             error: (error: unknown) => {
                 this.loadFailed.set(true);
                 this.alerts.reportError(error, 'Failed to load users.');
             }
         });
+    }
+
+    changePage(event: TablePageEvent): void {
+        if (this.loading() || this.deleting()) return;
+        this.first.set(event.first);
+        this.pageSize.set(event.rows);
+        this.load();
     }
 
     initials(name: string): string {
@@ -75,7 +89,10 @@ export class UsersListComponent {
             finalize(() => this.deleting.set(false))
         ).subscribe({
             next: (response) => {
-                this.users.update((users) => users.filter((user) => user.id !== id));
+                if (this.users().length === 1 && this.first() > 0) {
+                    this.first.set(this.first() - this.pageSize());
+                }
+                this.load();
                 this.alerts.success(response.message);
             },
             error: (error: unknown) => this.alerts.reportError(error, 'Failed to delete user.')

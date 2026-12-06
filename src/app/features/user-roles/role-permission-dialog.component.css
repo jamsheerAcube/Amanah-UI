@@ -1,0 +1,9 @@
+:host ::ng-deep .permission-action > .p-tree-node-content {
+    padding-block: 0.25rem;
+    font-size: 0.875rem;
+}
+
+:host ::ng-deep .p-tree-node-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

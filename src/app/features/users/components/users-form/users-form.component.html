@@ -18,6 +18,7 @@
                 <div><dt>Name</dt><dd>{{ details.name }}</dd></div>
                 <div><dt>Username</dt><dd>{{ details.username }}</dd></div>
                 <div><dt>Email</dt><dd>{{ details.email || '—' }}</dd></div>
+                <div><dt>User Role</dt><dd>{{ details.user_role_name || 'Not Assigned' }}</dd></div>
                 <div><dt>Status</dt><dd>{{ details.is_active ? 'Active' : 'Inactive' }}</dd></div>
                 <div><dt>Created Date</dt><dd>{{ (details.created_at | date: 'dd-MM-yyyy') || '—' }}</dd></div>
             </dl>
@@ -41,7 +42,7 @@
                     <label class="form-label" for="user-username">Username <span aria-hidden="true">*</span></label>
                     <input id="user-username" class="form-control" formControlName="username" autocomplete="username" required [class.is-invalid]="fields.username.touched && fields.username.invalid" [attr.aria-describedby]="fields.username.touched && fields.username.invalid ? 'user-username-error' : null" />
                     @if (fields.username.touched && fields.username.invalid) {
-                        <small id="user-username-error" class="form-validation" role="alert">Enter the username.</small>
+                        <small id="user-username-error" class="form-validation" role="alert">{{ fields.username.hasError('required') ? 'Enter the username.' : 'Username cannot contain spaces.' }}</small>
                     }
                 </div>
                 <div class="form-field">
@@ -49,6 +50,22 @@
                     <input id="user-email" class="form-control" type="email" formControlName="email" autocomplete="email" [class.is-invalid]="fields.email.touched && fields.email.invalid" [attr.aria-describedby]="fields.email.touched && fields.email.invalid ? 'user-email-error' : null" />
                     @if (fields.email.touched && fields.email.invalid) {
                         <small id="user-email-error" class="form-validation" role="alert">Enter a valid email address.</small>
+                    }
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="user-role">User Role <span aria-hidden="true">*</span></label>
+                    <p-select inputId="user-role" formControlName="user_role_id" [options]="roles()" optionLabel="name"
+                        optionValue="id" placeholder="Select a role" [loading]="rolesLoading()" [fluid]="true"
+                        [invalid]="fields.user_role_id.touched && fields.user_role_id.invalid" />
+                    @if (rolesFailed()) {
+                        <small class="form-validation" role="alert">Could not load user roles.</small>
+                        <p-button label="Retry" size="small" [text]="true" (onClick)="loadRoles()" />
+                    } @else if (!rolesLoading() && !roles().length) {
+                        <small class="form-validation">No active roles are available.</small>
+                    } @else if (!rolesLoading() && fields.user_role_id.hasError('inactiveRole')) {
+                        <small class="form-validation" role="alert">The assigned role is unavailable. Select an active role.</small>
+                    } @else if (fields.user_role_id.touched && fields.user_role_id.hasError('required')) {
+                        <small class="form-validation" role="alert">Select a user role.</small>
                     }
                 </div>
                 <div class="form-field">
@@ -82,7 +99,7 @@
             </div>
             <div class="form-actions">
                 <p-button label="Cancel" severity="secondary" [outlined]="true" routerLink="/home/users" [disabled]="saving()" />
-                <p-button label="Save" type="submit" [loading]="saving()" [disabled]="saving()" />
+                <p-button label="Save" type="submit" [loading]="saving()" [disabled]="saving() || rolesLoading() || rolesFailed() || !roles().length" />
             </div>
         </form>
     }

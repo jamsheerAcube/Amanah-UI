@@ -1,0 +1,46 @@
+<section class="card" aria-labelledby="role-form-heading">
+    <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 id="role-form-heading" class="m-0 text-xl font-semibold">{{ heading }}</h3>
+        <a pButton severity="secondary" [outlined]="true" routerLink="/home/user-roles">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i> Back
+        </a>
+    </header>
+
+    @if (loading()) {
+        <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Loading role…</p>
+    } @else if (loadFailed()) {
+        <p role="alert">Could not load the role.</p>
+        <p-button label="Retry" [text]="true" (onClick)="load()" />
+    } @else {
+        <form class="grid max-w-xl gap-4" [formGroup]="form" (ngSubmit)="save()">
+            <div>
+                <label for="role-code" class="mb-1 block font-medium">Code <span aria-hidden="true">*</span></label>
+                <input id="role-code" pInputText class="w-full" formControlName="code" maxlength="50" required />
+                @if (form.controls.code.touched && form.controls.code.invalid) {
+                    <small class="form-validation">Enter a role code of up to 50 characters.</small>
+                }
+            </div>
+            <div>
+                <label for="role-name" class="mb-1 block font-medium">Name <span aria-hidden="true">*</span></label>
+                <input id="role-name" pInputText class="w-full" formControlName="name" maxlength="100" required />
+                @if (form.controls.name.touched && form.controls.name.invalid) {
+                    <small class="form-validation">Enter a role name of up to 100 characters.</small>
+                }
+            </div>
+            <div>
+                <label for="role-description" class="mb-1 block font-medium">Description</label>
+                <textarea id="role-description" pTextarea class="w-full" rows="4" formControlName="description" maxlength="500"></textarea>
+            </div>
+            <div class="flex items-center gap-3">
+                <p-toggleswitch inputId="role-active" formControlName="active" />
+                <label for="role-active">{{ form.controls.active.value ? 'Active' : 'Inactive' }}</label>
+            </div>
+            @if (!viewing) {
+                <div class="form-actions">
+                    <a pButton severity="secondary" [outlined]="true" routerLink="/home/user-roles">Cancel</a>
+                    <button pButton type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">{{ saving() ? 'Saving…' : 'Save Role' }}</button>
+                </div>
+            }
+        </form>
+    }
+</section>

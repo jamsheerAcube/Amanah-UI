@@ -1,0 +1,54 @@
+<p-dialog #permissionsDialog [visible]="true" (visibleChange)="!$event && closed.emit()" [modal]="true"
+    [closable]="!saving()" [closeOnEscape]="!saving()" [draggable]="false" [resizable]="false"
+    [style]="{ width: 'min(45rem, 94vw)' }">
+    <ng-template #header>
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 pe-3">
+            <h2 class="p-dialog-title m-0" [id]="permissionsDialog.ariaLabelledBy">Role Permissions</h2>
+            <span class="rounded-full bg-primary px-2.5 py-1 text-sm font-semibold text-primary-contrast wrap-anywhere">
+                {{ role().name }}
+            </span>
+        </div>
+    </ng-template>
+
+    @if (loading()) {
+        <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Loading permissions…</p>
+    } @else if (loadFailed()) {
+        <div class="flex flex-wrap items-center gap-3" role="alert">
+            <span>Could not load permissions.</span>
+            <p-button label="Retry" [text]="true" (onClick)="load()" />
+        </div>
+    } @else if (!hasPermissions()) {
+        <p class="text-muted-color">No permissions are available for this role.</p>
+    } @else {
+        <section class="overflow-hidden rounded-xl border border-solid border-surface bg-surface-0 dark:bg-surface-900"
+            aria-label="Permission tree" [attr.inert]="saving() ? '' : null">
+            <div class="grid gap-3 border-b border-solid border-surface bg-emphasis p-3 sm:p-4">
+                <input pInputText class="w-full" type="search" aria-label="Search permissions"
+                    placeholder="Search menus and permissions" [value]="search()" (input)="updateSearch($event.target.value)" />
+                <div class="flex flex-wrap items-center gap-2">
+                    <p-button label="Expand All" icon="pi pi-angle-double-down" size="small" severity="secondary"
+                        [outlined]="true" (onClick)="setAllExpanded(true)" />
+                    <p-button label="Collapse All" icon="pi pi-angle-double-up" size="small" severity="secondary"
+                        [outlined]="true" (onClick)="setAllExpanded(false)" />
+                    <p-button label="Select All" icon="pi pi-check-square" size="small" [outlined]="true"
+                        (onClick)="selectAll()" />
+                    <p-button label="Clear All" size="small" severity="secondary" [outlined]="true" (onClick)="clearAll()" />
+                    <span class="ms-auto text-sm text-muted-color" aria-live="polite">{{ permissionIds().length }} selected</span>
+                </div>
+            </div>
+            <p-tree [value]="tree().nodes" [selection]="tree().selection" [trackBy]="trackNode"
+                selectionMode="checkbox" [propagateSelectionUp]="true" [propagateSelectionDown]="true"
+                [metaKeySelection]="false" scrollHeight="min(45dvh, 28rem)" ariaLabel="Role permission hierarchy"
+                emptyMessage="No menus or permissions match your search."
+                (onNodeSelect)="toggleNode($event.node.key)" (onNodeUnselect)="toggleNode($event.node.key)"
+                (onNodeExpand)="setExpanded($event.node.key, true)" (onNodeCollapse)="setExpanded($event.node.key, false)" />
+        </section>
+    }
+
+    <ng-template #footer>
+        <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="saving()"
+            (click)="closed.emit()">Cancel</button>
+        <button pButton type="button" [disabled]="loading() || saving() || loadFailed() || !hasPermissions()"
+            [attr.aria-busy]="saving()" (click)="save()">{{ saving() ? 'Saving…' : 'Save Permissions' }}</button>
+    </ng-template>
+</p-dialog>

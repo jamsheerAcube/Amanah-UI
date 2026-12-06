@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { CreateUserRequest, UpdateUserRequest, User, UserResponse } from '../models/users.model';
+import { CreateUserRequest, UpdateUserRequest, User, UserResponse, UsersPage } from '../models/users.model';
 
 @Injectable({ providedIn: 'root' })
 export class UsersService {
@@ -10,6 +10,10 @@ export class UsersService {
 
     getAll() {
         return this.http.get<UserResponse<User[]>>(this.endpoint);
+    }
+
+    getPage(page: number, pageSize: number) {
+        return this.http.get<UsersPage>(this.endpoint, { params: { page, pageSize } });
     }
 
     getById(id: string) {

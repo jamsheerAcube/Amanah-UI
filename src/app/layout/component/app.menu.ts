@@ -25,6 +25,7 @@ export class AppMenu {
             items: [
                 { label: 'Dashboard', icon: 'pi pi-fw pi-home', routerLink: ['/home/dashboard'] },
                 { label: 'Users', icon: 'pi pi-fw pi-user', routerLink: ['/home/users'] },
+                { label: 'User Roles', icon: 'pi pi-fw pi-lock', routerLink: ['/home/user-roles'] },
                 { label: 'Fee Types', icon: 'pi pi-fw pi-wallet', routerLink: ['/home/fee-types'] },
                 { label: 'Members', icon: 'pi pi-fw pi-users', routerLink: ['/home/members'] },
                 { label: 'Payments', icon: 'pi pi-fw pi-credit-card', routerLink: ['/home/payments'] },

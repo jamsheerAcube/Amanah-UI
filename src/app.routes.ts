@@ -31,6 +31,7 @@ export const appRoutes: Routes = [
             { path: 'dashboard', loadChildren: () => import('./app/features/dashboard/dashboard.routes').then((module) => module.default) },
             { path: 'profile', title: 'Profile', loadComponent: () => import('./app/features/profile/components/profile/profile.component').then((module) => module.ProfileComponent) },
             { path: 'users', loadChildren: () => import('./app/features/users/users.routes').then((module) => module.default) },
+            { path: 'user-roles', loadChildren: () => import('./app/features/user-roles/user-roles.routes').then((module) => module.default) },
             { path: 'members', loadChildren: () => import('./app/features/members/members.routes').then((module) => module.default) },
             { path: 'payments', loadChildren: () => import('./app/features/payments/payments.routes').then((module) => module.default) },
             { path: 'events', title: 'Events Calendar', loadComponent: () => import('./app/features/events/events.component').then((module) => module.EventsComponent) },

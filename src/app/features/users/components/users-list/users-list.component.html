@@ -14,13 +14,16 @@
     </div>
     }
 
-    <p-table class="p-datatable-sm" [value]="users()" dataKey="id" [loading]="loading()"
-        [tableStyle]="{ 'min-width': '44rem' }">
+    <p-table class="p-datatable-sm" [value]="users()" dataKey="id" [loading]="loading()" [scrollable]="true"
+        [lazy]="true" [lazyLoadOnInit]="false" [paginator]="true" [rows]="pageSize()" [first]="first()"
+        [rowsPerPageOptions]="[10, 25, 50]" [totalRecords]="total()" (onPage)="changePage($event)"
+        [tableStyle]="{ 'min-width': '50rem' }">
         <ng-template #header>
             <tr>
                 <th scope="col">Name</th>
                 <th scope="col">Username</th>
                 <th scope="col">Email</th>
+                <th scope="col">User Role</th>
                 <th scope="col">Status</th>
                 <th scope="col">Created Date</th>
                 <th scope="col">Actions</th>
@@ -36,6 +39,7 @@
                 </td>
                 <td class="wrap-anywhere">{{ user.username }}</td>
                 <td class="wrap-anywhere">{{ user.email || '—' }}</td>
+                <td class="wrap-anywhere">{{ user.user_role_name || 'Not Assigned' }}</td>
                 <td><p-tag [value]="user.is_active ? 'Active' : 'Inactive'"
                         [severity]="user.is_active ? 'success' : 'danger'" /></td>
                 <td class="whitespace-nowrap">{{ (user.created_at | date: 'dd-MM-yyyy') || '—' }}</td>
@@ -56,7 +60,7 @@
         <ng-template #emptymessage>
             @if (!loading() && !loadFailed()) {
             <tr>
-                <td colspan="6" class="py-10 text-center text-muted-color">No users available.</td>
+                <td colspan="7" class="py-10 text-center text-muted-color">No users available.</td>
             </tr>
             }
         </ng-template>
