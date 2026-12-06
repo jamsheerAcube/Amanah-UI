@@ -11,20 +11,20 @@ import type { RolePermissionNode, UserRole } from './user-role.models';
 import { UserRoleService } from './user-role.service';
 
 function flatten(nodes: readonly RolePermissionNode[]): RolePermissionNode[] {
-    return nodes.flatMap(node => [node, ...flatten(node.children ?? [])]);
+    return nodes.flatMap(node => [node, ...flatten(node.items ?? [])]);
 }
 
 function findBranch(nodes: readonly RolePermissionNode[], key: string): RolePermissionNode[] {
     for (const node of nodes) {
         if (node.key === key) return [node];
-        const branch = findBranch(node.children ?? [], key);
+        const branch = findBranch(node.items ?? [], key);
         if (branch.length) return [node, ...branch];
     }
     return [];
 }
 
 function treeState(node: RolePermissionNode, assigned: ReadonlySet<string>): { any: boolean; full: boolean } {
-    const children = (node.children ?? []).map(child => treeState(child, assigned));
+    const children = (node.items ?? []).map(child => treeState(child, assigned));
     return {
         any: assigned.has(node.key) || children.some(child => child.any),
         full: assigned.has(node.key) && children.every(child => child.full)
@@ -65,7 +65,7 @@ export class RolePermissionDialogComponent implements OnInit {
         const selection: TreeNode<string>[] = [];
         const project = (node: RolePermissionNode, ancestorMatches = false): TreeNode<string> | null => {
             const matches = ancestorMatches || node.label.toLowerCase().includes(query);
-            const children = (node.children ?? []).map(child => project(child, matches)).filter(child => child !== null);
+            const children = (node.items ?? []).map(child => project(child, matches)).filter(child => child !== null);
             if (!matches && !children.length) return null;
 
             const state = treeState(node, assigned);
@@ -120,7 +120,7 @@ export class RolePermissionDialogComponent implements OnInit {
     }
 
     setAllExpanded(expanded: boolean): void {
-        this.expanded.set(new Set(expanded ? this.allNodes().filter(node => node.children?.length).map(node => node.key) : []));
+        this.expanded.set(new Set(expanded ? this.allNodes().filter(node => node.items?.length).map(node => node.key) : []));
     }
 
     setExpanded(key: string | undefined, expanded: boolean): void {
@@ -153,7 +153,7 @@ export class RolePermissionDialogComponent implements OnInit {
             else assigned.delete(descendant.key);
         }
         for (const ancestor of branch.reverse()) {
-            if (ancestor.children?.every(child => treeState(child, assigned).full)) assigned.add(ancestor.key);
+            if (ancestor.items?.every(child => treeState(child, assigned).full)) assigned.add(ancestor.key);
             else assigned.delete(ancestor.key);
         }
         this.assigned.set(assigned);

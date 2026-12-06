@@ -29,5 +29,5 @@ export interface RolePermissionNode {
     menuType: 'menu' | 'action';
     icon: string | null;
     permitted: 0 | 1;
-    children?: RolePermissionNode[];
+    items?: RolePermissionNode[];
 }
